@@ -286,7 +286,7 @@ account failover, transport fallback, retry policy, the account pool, legacy
 `llm-pi-ai` migration planning and a server-render smoke pass of every UI
 surface.
 
-## Verification status (v0.2.4)
+## Verification status (v0.2.5)
 
 Verified on DSH `0.3.0-rc.4` (Windows, Desktop runtime via the bundled `dsh`
 CLI in isolated scratch profiles):

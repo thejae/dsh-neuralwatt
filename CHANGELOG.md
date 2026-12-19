@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-19
+
+### Changed
+
+- **Sidebar Trend tab:** removed the redundant footer row that repeated the
+  selected range (`7 days` / `30 days`); the segmented control above already
+  shows the active range. The Today / Daily average row stays.
+
 ## [0.2.4] - 2026-12-19
 
 ### Changed

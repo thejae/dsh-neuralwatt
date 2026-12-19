@@ -203,10 +203,6 @@ function TrendTab(props: {
             <span>{t('today')} <b>{formatTokens(last?.totalTokens ?? 0)}</b></span>
             <span>{t('dailyAverage')} <b>{formatTokens(report.totals.totalTokens / Math.max(1, buckets.length))}</b></span>
           </div>
-          <div className="nw-trend-note">
-            <span>{range === '7d' ? t('trendRange7') : t('trendRange30')}</span>
-            <span>{loading ? t('loading') : ''}</span>
-          </div>
         </>
       )}
     </div>
