@@ -21,6 +21,20 @@ All notable changes to this project are documented here. The format follows
   accounts, models and quota refresh.
 - Shared settings validation for gateway URL, transport, proxy, cache,
   timeouts and retry policy.
+- Composer usage pill: pill-shaped level-fill bar beside the composer showing
+  the routed account and primary quota usage, with a popover for live quota
+  details, per-chat account pinning and a shortcut to the dashboard. Visibility
+  follows the Auto / Always / Off preference (Auto only on Neuralwatt models).
+- Sidebar usage card with **Quota** and **Trend** tabs: account quota bars with
+  reset times, a 7/30-day token/request/spend summary and an inline bar chart.
+- Full usage dashboard page (sidebar panel entry) with account and range
+  filters, KPI cards, switchable daily-activity chart (tokens, cost, energy,
+  requests), usage-by-model table, live account quotas and recent requests.
+- Neuralwatt settings page with Overview (provider toggle and account pool),
+  Models (auto-enable, refresh, searchable toggle list and detail pane),
+  Appearance (input-bar visibility, sidebar toggle) and Advanced (connection,
+  cache/timeouts, retries) tabs, styled with Neuralwatt's warm-paper, ink and
+  terracotta palette in light and dark host themes.
 
 ### Fixed
 

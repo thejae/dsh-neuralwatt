@@ -60,6 +60,7 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
 
   const modelMap = new Map<string, ModelBreakdownRow>()
   const accountMap = new Map<string, AccountBreakdownRow>()
+  const recent: UsageRecord[] = []
   let requests = 0
   let inputTokens = 0
   let outputTokens = 0
@@ -70,6 +71,7 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
   for (const r of records) {
     if (r.at < from || r.at > to) continue
     if (options.accountId && r.accountId !== options.accountId) continue
+    recent.push(r)
     const uncached = Math.max(0, r.inputTokens)
     const output = Math.max(0, r.outputTokens)
     const cached = Math.max(0, r.cachedTokens)
@@ -137,7 +139,8 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
     }))
     .sort((a, b) => b.costUsd - a.costUsd || b.totalTokens - a.totalTokens)
   const byAccount = [...accountMap.values()].sort((a, b) => b.costUsd - a.costUsd || b.totalTokens - a.totalTokens)
+  recent.sort((a, b) => b.at - a.at)
   return {
-    range, from, to, totals, buckets, byModel, byAccount, generatedAt: now,
+    range, from, to, totals, buckets, byModel, byAccount, recent: recent.slice(0, 10), generatedAt: now,
   }
 }

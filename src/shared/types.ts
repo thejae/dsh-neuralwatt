@@ -339,6 +339,8 @@ export interface AnalyticsReport {
   buckets: AnalyticsBucket[]
   byModel: ModelBreakdownRow[]
   byAccount: AccountBreakdownRow[]
+  /** Most recent requests inside the range, newest first (at most 10). */
+  recent: UsageRecord[]
   generatedAt: number
 }
 
