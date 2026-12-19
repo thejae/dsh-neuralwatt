@@ -138,6 +138,6 @@
     "vitest": "^4.1.8"
   },
   "dependencies": {
-    "undici": "^7.16.0"
+    "undici": "^7.30.5"
   }
 }
