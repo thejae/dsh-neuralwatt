@@ -9,28 +9,25 @@
 [![Version](https://img.shields.io/badge/version-0.2.8-d55934?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-444444?style=flat-square)](LICENSE)
 
-<img src="assets/readme/usage-dashboard.png" width="840" alt="Neuralwatt usage dashboard with fictional sample data" />
-
-<sub>Check your quota. Switch accounts. See where your energy goes.</sub>
 
 </div>
 
-> [!NOTE]
-> Every screenshot in this README uses **fictional sample data** — invented
-> account names (`Main Account`, `Research Pool`, `Team Shared`), demo key
-> hints, sample quota figures and a generated usage history. No real account
-> data is shown.
 
-## Why Neuralwatt for DSH?
+| Sidebar · Quota | Sidebar · Trend | Composer quota overview |
+| :---: | :---: | :---: |
+| ![Sidebar Quota tab with sample data](assets/readme/sidebar-quota.png) | ![Sidebar Trend tab with sample data](assets/readme/sidebar-trend.png) | ![Composer usage pill and quota popover with sample data](assets/readme/quota-popover.png) |
+
+
+<div align="center"><sub>All four settings tabs (Overview, Models, Appearance, Advanced) </sub></div>
+
+## Neuralwatt for DSH
 
 - **All Neuralwatt models, ready to pick.** Catalogue, pricing, context
   windows, output limits, modalities, reasoning efforts and capabilities come
   from the live `GET /v1/models` endpoint.
-- **A quota pool that switches for you.** Add your API keys once. Each chat
+- **Multi-account support** A quota pool that switches for you. Add your API keys once. Each chat
   starts on the enabled account with the most remaining capacity and fails over
-  before any output on auth, quota, rate-limit and transport errors. Existing
-  chats keep their account; pin a different account for one chat from the
-  composer pill.
+  before any output on auth, quota, rate-limit and transport errors. 
 - **Quota wherever you are.** A clickable usage pill beside the composer, a
   sidebar card with **Quota** and **Trend** tabs, and a full **Usage dashboard**
   with daily charts, model breakdowns, live account quotas and recent requests.
@@ -86,12 +83,11 @@ dsh plugin --profile web add /absolute/path/to/dsh-neuralwatt-provider
 
 ## Screenshots
 
-| Sidebar · Quota | Sidebar · Trend | Composer quota popover |
-| :---: | :---: | :---: |
-| ![Sidebar Quota tab with sample data](assets/readme/sidebar-quota.png) | ![Sidebar Trend tab with sample data](assets/readme/sidebar-trend.png) | ![Composer usage pill and quota popover with sample data](assets/readme/quota-popover.png) |
+<img src="assets/readme/usage-dashboard.png" width="840" alt="Neuralwatt usage dashboard with fictional sample data" />
 
-All four settings tabs (Overview, Models, Appearance, Advanced) and the full
-dashboard live in [docs/screenshots.md](docs/screenshots.md).
+<sub>Check your quota. Switch accounts. See where your energy goes.</sub>
+
+The full dashboard live in [docs/screenshots.md](docs/screenshots.md).
 
 ## Documentation
 
