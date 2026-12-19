@@ -217,7 +217,9 @@ export const PLUGIN_CSS = `
 .nw-account-option[aria-pressed="true"] .nw-radio::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--nw-accent-strong); }
 
 /* Sidebar card */
-.nw-sidebar { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--nw-surface); border: 1px solid var(--nw-border); border-radius: var(--nw-radius); box-shadow: 0 1px 2px rgba(8, 26, 23, 0.04); width: 100%; min-width: 0; }
+/* The host's footer-actions row stretches its children; fill all of it. */
+.nw-sidebar-root { width: 100%; min-width: 0; display: flex; }
+.nw-sidebar { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--nw-surface); border: 1px solid var(--nw-border); border-radius: var(--nw-radius); box-shadow: 0 1px 2px rgba(8, 26, 23, 0.04); width: 100%; min-width: 0; container-type: inline-size; }
 .nw-sidebar__head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .nw-brand { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
 .nw-brand__mark { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 7px; background: #081a17; color: #e69274; flex: none; }
@@ -385,6 +387,15 @@ export const PLUGIN_CSS = `
 .nw-live-account__name { font-weight: 600; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .nw-live-account__meta { font-size: 11.5px; color: var(--nw-fg3); }
 .nw-recent-time { color: var(--nw-fg3); font-variant-numeric: tabular-nums; }
+
+/* Sidebar card adapts to the width its host column gives it. */
+@container (max-width: 250px) {
+  .nw-sidebar__acct { max-width: 88px; }
+  .nw-trend-stats { gap: 4px; }
+  .nw-stat { padding: 6px 6px; }
+  .nw-stat__value { font-size: 12px; }
+  .nw-trend-note { gap: 4px; font-size: 10.5px; }
+}
 
 @media (max-width: 760px) {
   .nw-grid-2, .nw-grid-3, .nw-advanced__grid { grid-template-columns: minmax(0, 1fr); }

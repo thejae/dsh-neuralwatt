@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-12-19
+
+### Changed
+
+- **Sidebar card fills the host sidebar width.** The slot wrapper is now a
+  full-width flex root (`.nw-sidebar-root`), so the card and its quota bars,
+  tabs and trend chart stretch with the DeepSeek Harness sidebar instead of
+  shrink-wrapping to their content. Added container-query adjustments for
+  narrow columns (tighter account chip, stat padding and footer text).
+
 ## [0.2.6] - 2026-12-19
 
 ### Changed

@@ -14,6 +14,7 @@ import { summarizeQuota } from '../src/shared/quota.ts'
 import type { AppState, NeuralwattConfig, UsageRecord } from '../src/shared/types.ts'
 import type { NeuralwattClient } from '../src/client/client.ts'
 import { makeConfig, sampleModel, sampleQuota } from './support/fixtures.ts'
+import { PLUGIN_CSS } from '../src/client/styles.ts'
 
 const t = (key: string, params?: Record<string, string | number>) => params ? `${key}:${JSON.stringify(params)}` : key
 
@@ -171,6 +172,8 @@ describe('client components render server-side without crashing', () => {
   it('renders the sidebar footer and a clickable Credits row according to the saved account count', () => {
     const state = makeState()
     const two = renderToStaticMarkup(<SidebarCard client={fakeClient(state)} t={t} wide />)
+    expect(two.startsWith('<div class="nw-root nw-sidebar-root" data-nw-scheme="dark" data-nw-theme="neuralwatt">')).toBe(true)
+    expect(two).toContain('<div class="nw-sidebar">')
     expect(two).toContain('<div class="nw-sidebar__tabs">')
     expect(two).not.toContain('usageDashboardLink')
     expect(two.match(/nw-sidebar__foot/g)?.length).toBe(1)
@@ -196,6 +199,12 @@ describe('client components render server-side without crashing', () => {
     expect(single).toContain('nw-sidebar__foot')
     expect(single.match(/nw-quota-row--clickable/g)?.length).toBe(1)
     expect(single).toContain('aria-label="Credits — openDashboardAria"')
+    // The card and its root fill the host sidebar width and adapt to narrow columns.
+    expect(PLUGIN_CSS).toMatch(/\.nw-sidebar-root\s*\{[^}]*width:\s*100%/)
+    expect(PLUGIN_CSS).toMatch(/\.nw-sidebar\s*\{[^}]*width:\s*100%/)
+    expect(PLUGIN_CSS).toMatch(/\.nw-sidebar\s*\{[^}]*min-width:\s*0/)
+    expect(PLUGIN_CSS).toContain('container-type: inline-size')
+    expect(PLUGIN_CSS).toContain('@container (max-width: 250px)')
   })
 
   it('puts a separator with breathing room between the tabs and the Trend range control', () => {

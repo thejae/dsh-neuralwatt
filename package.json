@@ -1,6 +1,6 @@
 {
   "name": "dsh-neuralwatt",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "description": "Neuralwatt model provider, energy-aware usage tracking and settings UI for DeepSeek Harness",
   "icon": "assets/icon.svg",
   "type": "module",
