@@ -4,8 +4,9 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { clampPercent, cx, formatPercent, formatReset } from '../shared/format.ts'
-import type { ThemeMode, UsageTone } from '../shared/types.ts'
+import type { QuotaMetric, ThemeMode, UsageTone } from '../shared/types.ts'
 import type { NeuralwattClient, Scheme } from './client.ts'
+import { IconChevronRight } from './icons.tsx'
 
 export function useClient(client: NeuralwattClient) {
   const snapshot = useSyncExternalStore(client.subscribe, client.getSnapshot, client.getSnapshot)
@@ -191,22 +192,42 @@ function anchorFocus(previous: HTMLElement | null) {
   if (previous && document.contains(previous)) { try { previous.focus({ preventScroll: true }) } catch { /* detached */ } }
 }
 
-export function MetricRows(props: { metrics: ReadonlyArray<{ key: string; label: string; usedPercent: number | null; tone: UsageTone; detail: string; resetsAt?: string | null }>; t: (key: string, params?: Record<string, string | number>) => string; now: number }) {
+export function MetricRows(props: {
+  metrics: ReadonlyArray<{ key: string; label: string; usedPercent: number | null; tone: UsageTone; detail: string; resetsAt?: string | null }>
+  t: (key: string, params?: Record<string, string | number>) => string
+  now: number
+  /** Metrics in this list become buttons that call `onMetricClick`. */
+  clickableKeys?: ReadonlyArray<QuotaMetric['key']>
+  onMetricClick?: (key: QuotaMetric['key']) => void
+}) {
   return (
     <div>
-      {props.metrics.map(metric => (
-        <div className="nw-quota-row" key={metric.key}>
-          <div className="nw-quota-row__top">
-            <span className="nw-quota-row__label">{metric.label}</span>
-            <span className="nw-quota-row__right">
-              {metric.resetsAt ? <span className="nw-faint nw-small">{formatReset(metric.resetsAt, props.now)}</span> : null}
-              <span className="nw-quota-row__pct nw-num">{formatPercent(metric.usedPercent)}</span>
-            </span>
-          </div>
-          <LevelBar value={metric.usedPercent} tone={metric.tone} label={metric.label} />
-          <div className="nw-quota-row__meta"><span>{metric.detail}</span></div>
-        </div>
-      ))}
+      {props.metrics.map(metric => {
+        const clickable = props.onMetricClick !== undefined && props.clickableKeys?.includes(metric.key as QuotaMetric['key']) === true
+        const body = (
+          <>
+            <div className="nw-quota-row__top">
+              <span className="nw-quota-row__label">{metric.label}</span>
+              <span className="nw-quota-row__right">
+                {metric.resetsAt ? <span className="nw-faint nw-small">{formatReset(metric.resetsAt, props.now)}</span> : null}
+                <span className="nw-quota-row__pct nw-num">{formatPercent(metric.usedPercent)}</span>
+                {clickable ? <IconChevronRight size={13} className="nw-quota-row__chevron" /> : null}
+              </span>
+            </div>
+            <LevelBar value={metric.usedPercent} tone={metric.tone} label={metric.label} />
+            <div className="nw-quota-row__meta"><span>{metric.detail}</span></div>
+          </>
+        )
+        return clickable ? (
+          <button
+            type="button" key={metric.key} className="nw-quota-row nw-quota-row--clickable"
+            aria-label={`${metric.label} — ${props.t('openDashboardAria')}`} title={props.t('openDashboardAria')}
+            onClick={() => props.onMetricClick?.(metric.key as QuotaMetric['key'])}
+          >{body}</button>
+        ) : (
+          <div className="nw-quota-row" key={metric.key}>{body}</div>
+        )
+      })}
     </div>
   )
 }

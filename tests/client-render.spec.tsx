@@ -168,6 +168,35 @@ describe('client components render server-side without crashing', () => {
     expect(page).toContain('Main Account')
   })
 
+  it('renders the sidebar footer and a clickable Credits row according to the saved account count', () => {
+    const state = makeState()
+    const two = renderToStaticMarkup(<SidebarCard client={fakeClient(state)} t={t} wide />)
+    expect(two).toContain('<div class="nw-sidebar__tabs">')
+    expect(two).not.toContain('usageDashboardLink')
+    expect(two.match(/nw-sidebar__foot/g)?.length).toBe(1)
+    const foot = two.slice(two.indexOf('nw-sidebar__foot'))
+    expect(foot).toContain('updated:')
+    expect(foot).toContain('poolSummary')
+    // Updated time appears once, after the metric rows, inside the footer.
+    expect(two.match(/updated:/g)?.length).toBe(1)
+    expect(two.indexOf('updated:')).toBeGreaterThan(two.indexOf('nw-sidebar__foot'))
+    // Only the Credits row is a clickable button opening the dashboard.
+    expect(two.match(/nw-quota-row--clickable/g)?.length).toBe(1)
+    expect(two).toContain('aria-label="Credits — openDashboardAria"')
+    expect(two).toContain('title="openDashboardAria"')
+    expect(two).toContain('class="nw-quota-row nw-quota-row--clickable"')
+    expect(two.slice(two.indexOf('nw-quota-row--clickable')).indexOf('Credits')).toBeGreaterThanOrEqual(0)
+
+    const singleState = makeState()
+    singleState.accounts = [singleState.accounts[0]!]
+    const single = renderToStaticMarkup(<SidebarCard client={fakeClient(singleState)} t={t} wide />)
+    expect(single).not.toContain('poolSummary')
+    expect(single.match(/updated:/g)?.length).toBe(1)
+    expect(single).toContain('nw-sidebar__foot')
+    expect(single.match(/nw-quota-row--clickable/g)?.length).toBe(1)
+    expect(single).toContain('aria-label="Credits — openDashboardAria"')
+  })
+
   it('hides the account switcher with one saved account and moves the updated time to the footer', () => {
     const state = makeState()
     const account = state.accounts[0]!

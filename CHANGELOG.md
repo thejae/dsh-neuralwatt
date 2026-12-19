@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-19
+
+### Changed
+
+- **Sidebar Quota | Trend selector is centered.**
+- **Sidebar Quota pane is compact.** Removed the reserved empty body height
+  and moved the Updated time out of the pane, eliminating the large blank gap
+  above the footer.
+- **Updated time now lives in the sidebar footer.** It replaces the removed
+  **Usage dashboard** link, which used to sit in the footer.
+- **The Credits bar opens the usage dashboard.** The Credits row in the
+  sidebar Quota pane is now a button (with hover highlight and chevron) that
+  opens the dashboard page. No separate Usage dashboard button is needed.
+- **"1 of 1 accounts enabled" is hidden** when only one account is saved; the
+  enabled-accounts summary only appears with more than one saved account.
+
 ## [0.2.2] - 2026-12-19
 
 ### Added

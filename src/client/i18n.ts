@@ -188,6 +188,7 @@ export const en = {
   dailyAverage: 'Daily average',
   noUsage: 'No usage recorded in this window yet.',
   usageDashboardLink: 'Usage dashboard',
+  openDashboardAria: 'Open usage dashboard',
   totalLabel: 'Total',
 
   pageTitle: 'Usage dashboard',
@@ -427,6 +428,7 @@ export const zh: Record<TranslateKey, string> = {
   dailyAverage: '日均',
   noUsage: '该时间范围内暂无用量记录。',
   usageDashboardLink: '用量面板',
+  openDashboardAria: '打开用量面板',
   totalLabel: '总计',
 
   pageTitle: '用量面板',

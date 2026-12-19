@@ -18,9 +18,12 @@ while you chat.
   a per-chat account pin ("Account for this chat"); with a single saved account
   that section is hidden. With **Auto** visibility the pill only appears while
   the selected model is a Neuralwatt model.
-- **Sidebar usage card** — **Quota** shows period allowance, daily free energy,
-  credits and key allowance as fill bars; **Trend** shows 7- or 30-day token,
-  request and estimated-spend totals with a daily bar chart.
+- **Sidebar usage card** — a centered **Quota | Trend** selector. **Quota**
+  shows period allowance, daily free energy, credits and key allowance as fill
+  bars; clicking the **Credits** bar opens the usage dashboard. **Trend** shows
+  7- or 30-day token, request and estimated-spend totals with a daily bar
+  chart. A compact footer shows the last **Updated** time, plus the enabled
+  account count only when more than one account is saved.
 - **Usage dashboard page** — open it from the sidebar panel list or the
   *Usage dashboard* link. Filter by account and range, switch the daily chart
   between tokens, cost, energy and requests, and review usage by model, live

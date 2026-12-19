@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { AnalyticsRange, AnalyticsReport } from '../shared/types.ts'
 import { cx, formatClock, formatPercent, formatTokens, formatUsd } from '../shared/format.ts'
 import type { NeuralwattClient } from './client.ts'
-import { NeuralwattMark, IconBars, IconTrendUp, IconChevronRight, IconRefresh } from './icons.tsx'
+import { NeuralwattMark, IconBars, IconTrendUp, IconRefresh } from './icons.tsx'
 import { enabledAccounts, pickBestAccount, type TranslateFn } from './helpers.ts'
 import { MetricRows, Segmented, Spinner, TabBar, useClient, useNow, useScheme } from './ui.tsx'
 
@@ -74,7 +74,7 @@ export function SidebarCard(props: SidebarCardInjected & { wide?: boolean }) {
           </button>
         </div>
 
-        <div className="nw-row" style={{ gap: 6 }}>
+        <div className="nw-sidebar__tabs">
           <TabBar<SidebarTab>
             ariaLabel="Neuralwatt sidebar views"
             value={tab}
@@ -87,7 +87,7 @@ export function SidebarCard(props: SidebarCardInjected & { wide?: boolean }) {
         </div>
 
         <div className="nw-sidebar__body" role="tabpanel">
-          {tab === 'quota' ? <QuotaTab account={account} summary={summary} t={t} now={now} /> : (
+          {tab === 'quota' ? <QuotaTab account={account} summary={summary} t={t} now={now} onOpenDashboard={() => { client.openPage() }} /> : (
             <TrendTab
               range={range} onRange={setRange} report={trend} loading={trendLoading} error={trendError}
               stateUpdatedAt={state.updatedAt} t={t}
@@ -95,12 +95,16 @@ export function SidebarCard(props: SidebarCardInjected & { wide?: boolean }) {
           )}
         </div>
 
-        <div className="nw-sidebar__foot">
-          <button type="button" className="nw-link" onClick={() => { client.openPage() }}>
-            {t('usageDashboardLink')}<IconChevronRight size={13} />
-          </button>
-          <span className="nw-small nw-faint">{enabled.length > 0 ? t('poolSummary', { enabled: enabled.length, total: state.accounts.length }) : ''}</span>
-        </div>
+        {account ? (
+          <div className="nw-sidebar__foot">
+            <span className="nw-small nw-faint">
+              {account.quotaFetchedAt ? t('updated', { time: formatClock(account.quotaFetchedAt, 'en') }) : '—'}
+            </span>
+            {state.accounts.length > 1 && enabled.length > 0
+              ? <span className="nw-small nw-faint">{t('poolSummary', { enabled: enabled.length, total: state.accounts.length })}</span>
+              : null}
+          </div>
+        ) : null}
       </div>
     </div>
   )
@@ -111,6 +115,7 @@ function QuotaTab(props: {
   summary: NonNullable<ReturnType<typeof pickBestAccount>>['quotaSummary'] | null
   t: TranslateFn
   now: number
+  onOpenDashboard: () => void
 }) {
   const { account, summary, t, now } = props
   if (!account) {
@@ -124,12 +129,14 @@ function QuotaTab(props: {
   return (
     <div aria-label={t('liveQuota')}>
       {summary && summary.metrics.length > 0
-        ? <MetricRows metrics={summary.metrics} t={t} now={now} />
+        ? (
+          <MetricRows
+            metrics={summary.metrics} t={t} now={now}
+            clickableKeys={['credits']} onMetricClick={() => { props.onOpenDashboard() }}
+          />
+        )
         : <div className="nw-empty"><span className="nw-empty__title">{t('quotaLoading')}</span></div>}
       {account.quotaError ? <div className="nw-small" style={{ color: 'var(--nw-bad)', marginTop: 4 }}>{t('quotaError')}: {account.quotaError}</div> : null}
-      <div className="nw-trend-note">
-        <span>{account.quotaFetchedAt ? t('updated', { time: formatClock(account.quotaFetchedAt, 'en') }) : '—'}</span>
-      </div>
     </div>
   )
 }
