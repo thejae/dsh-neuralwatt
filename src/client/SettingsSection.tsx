@@ -12,6 +12,8 @@ import type { SettingsTabProps } from './settings/types.ts'
 export interface SettingsSectionInjected {
   client: NeuralwattClient
   t: TranslateFn
+  /** Optional starting tab for embedded previews/tests; slot registration never passes it. */
+  initialTab?: SettingsTabId
 }
 
 type SettingsTabId = 'overview' | 'models' | 'appearance' | 'advanced'
@@ -22,7 +24,7 @@ export function SettingsSection(props: SettingsSectionInjected) {
   const { client, t } = props
   const snapshot = useClient(client)
   const scheme = useScheme(client)
-  const [tab, setTab] = useState<SettingsTabId>('overview')
+  const [tab, setTab] = useState<SettingsTabId>(props.initialTab ?? 'overview')
   const state = snapshot.state
 
   if (!state) {

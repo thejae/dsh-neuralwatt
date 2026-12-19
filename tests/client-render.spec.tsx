@@ -113,6 +113,7 @@ describe('client components render server-side without crashing', () => {
     expect(models).toContain('deselectAll')
     expect(models).toContain('selectAllHint')
     expect(models).toContain('deselectAllHint')
+    expect(models).toContain('tierField')
     expect(models).toContain('title="selectAllHint"')
     expect(models).toContain('title="deselectAllHint"')
     expect(models.match(/title="selectAllHint"/g)?.length).toBe(1)
@@ -128,6 +129,10 @@ describe('client components render server-side without crashing', () => {
     expect(appearance).toContain('data-nw-theme="harness"')
     expect(appearance).toContain('data-nw-theme="neuralwatt"')
     expect(appearance).toContain('aria-checked="true"')
+    // The selected radio cards stay enabled-looking (not dimmed by :disabled).
+    expect(appearance).not.toMatch(/role="radio" aria-checked="true"[^>]*\bdisabled\b/)
+    // One selected theme card and one selected usage-visibility card (switches use role="switch").
+    expect(appearance.match(/role="radio" aria-checked="true"/g)?.length).toBe(2)
 
     const advanced = renderToStaticMarkup(<AdvancedTab {...props} />)
     for (const label of ['gatewayUrl', 'transportLabel', 'proxyLabel', 'refreshMinutes', 'streamIdleTimeout', 'requestPrepTimeout', 'requestTimeout', 'retryMode', 'maxRetries', 'maxRetryDelay']) {

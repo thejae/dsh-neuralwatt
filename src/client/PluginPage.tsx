@@ -13,6 +13,10 @@ import { Alert, LevelBar, Segmented, Spinner, useClient, useNow, useScheme } fro
 export interface PluginPageInjected {
   client: NeuralwattClient
   t: TranslateFn
+  /** Optional starting state for embedded previews/tests; slot registration never passes these. */
+  initialRange?: AnalyticsRange
+  initialMetric?: Metric
+  initialReport?: AnalyticsReport
 }
 
 type Metric = 'tokens' | 'cost' | 'energy' | 'requests'
@@ -21,14 +25,14 @@ const RANGE_LABEL: Record<AnalyticsRange, string> = {
   today: 'rangeToday', '7d': 'range7', '30d': 'range30', '90d': 'range90',
 }
 
-export function PluginPage({ client, t }: PluginPageInjected) {
+export function PluginPage({ client, t, initialRange, initialMetric, initialReport }: PluginPageInjected) {
   const snapshot = useClient(client)
   const scheme = useScheme(client)
   const now = useNow(60_000)
-  const [range, setRange] = useState<AnalyticsRange>('30d')
-  const [metric, setMetric] = useState<Metric>('tokens')
+  const [range, setRange] = useState<AnalyticsRange>(initialRange ?? '30d')
+  const [metric, setMetric] = useState<Metric>(initialMetric ?? 'tokens')
   const [account, setAccount] = useState<string>('all')
-  const [report, setReport] = useState<AnalyticsReport | null>(null)
+  const [report, setReport] = useState<AnalyticsReport | null>(initialReport ?? null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
@@ -193,7 +197,7 @@ export function PluginPage({ client, t }: PluginPageInjected) {
                     <tr>
                       <th>{t('columnTime')}</th><th>{t('columnModel')}</th><th>{t('columnAccount')}</th>
                       <th className="nw-right">{t('columnTokens')}</th><th className="nw-right">{t('columnEnergy')}</th>
-                      <th className="nw-right">{t('columnCost')}</th><th className="nw-right">ms</th>
+                      <th className="nw-right">{t('columnCost')}</th><th className="nw-right">{t('columnLatency')}</th>
                     </tr>
                   </thead>
                   <tbody>

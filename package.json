@@ -1,6 +1,6 @@
 {
   "name": "dsh-neuralwatt",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "description": "Neuralwatt model provider, energy-aware usage tracking and settings UI for DeepSeek Harness",
   "icon": "assets/icon.svg",
   "type": "module",
@@ -57,6 +57,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "node scripts/check.mjs",
+    "screenshots": "node scripts/screenshots/capture.mjs",
     "verify": "npm run build && npm run typecheck && npm run test && npm run check"
   },
   "devDependencies": {
@@ -76,6 +77,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
+    "playwright-core": "^1.56.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^5.9.3",

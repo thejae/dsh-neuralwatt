@@ -42,7 +42,7 @@ export function AppearanceTab({ client, t, state, writable }: SettingsTabProps) 
             return (
               <button
                 key={theme.id} type="button" role="radio" aria-checked={checked} className="nw-theme-card"
-                disabled={!writable || busy !== null || checked}
+                disabled={!writable || busy !== null}
                 onClick={() => { if (!checked) void save(`theme:${theme.id}`, { theme: theme.id }) }}
               >
                 <span className="nw-theme-card__head">
@@ -85,7 +85,7 @@ export function AppearanceTab({ client, t, state, writable }: SettingsTabProps) 
               const checked = config.usageDisplay === mode.id
               return (
                 <button key={mode.id} type="button" role="radio" aria-checked={checked} className="nw-radio-card"
-                  disabled={!writable || busy !== null || checked} onClick={() => { if (!checked) void save(`mode:${mode.id}`, { usageDisplay: mode.id }) }}>
+                  disabled={!writable || busy !== null} onClick={() => { if (!checked) void save(`mode:${mode.id}`, { usageDisplay: mode.id }) }}>
                   <span className="nw-radio-card__title">
                     <span className="nw-radio-card__dot" aria-hidden="true" />
                     {t(mode.titleKey)}

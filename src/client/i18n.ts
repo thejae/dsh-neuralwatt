@@ -93,6 +93,7 @@ export const en = {
   modelEnabled: 'Enabled',
   modelHidden: 'Hidden',
   providerLabel: 'Family',
+  tierField: 'Tier',
   outputDecisions: 'decisions',
 
   themeSection: 'Interface theme',
@@ -221,6 +222,7 @@ export const en = {
   columnShare: 'Share',
   columnAccount: 'Account',
   columnTime: 'Time',
+  columnLatency: 'Latency',
   noRequests: 'No requests recorded in this range yet.',
   allAccounts: 'All accounts',
   pageDisabled: 'Neuralwatt is turned off. Enable it in Settings → Neuralwatt → Overview.',
@@ -333,6 +335,7 @@ export const zh: Record<TranslateKey, string> = {
   modelEnabled: '已启用',
   modelHidden: '已隐藏',
   providerLabel: '模型家族',
+  tierField: '档位',
   outputDecisions: 'decisions',
 
   themeSection: '界面主题',
@@ -461,6 +464,7 @@ export const zh: Record<TranslateKey, string> = {
   columnShare: '占比',
   columnAccount: '账号',
   columnTime: '时间',
+  columnLatency: '延迟',
   noRequests: '该时间范围内暂无请求记录。',
   allAccounts: '所有账号',
   pageDisabled: 'Neuralwatt 已关闭。请在 设置 → Neuralwatt → 概览 中启用。',

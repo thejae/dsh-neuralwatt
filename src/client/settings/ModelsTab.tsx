@@ -203,7 +203,7 @@ function ModelDetail({ model, enabled, t }: { model: ModelInfo; enabled: boolean
           </div>
         ) : null}
         <div className="nw-detail-item">
-          <span className="nw-detail-item__label">{t('transportLabel')}</span>
+          <span className="nw-detail-item__label">{t('tierField')}</span>
           <span className="nw-detail-item__value">{model.priorityTier === 'flex' ? t('tierFlex') : model.priorityTier === 'speed' ? t('tierSpeed') : t('tierStandard')}</span>
         </div>
       </div>

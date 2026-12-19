@@ -17,6 +17,25 @@ chatting, and review token, energy and estimated spending by model.
 | Plugin page | A full **Usage dashboard** in the main area (sidebar panel entry). Filters by account and range (today, 7, 30, 90 days); KPI cards; switchable daily chart for tokens, cost, energy or requests; usage-by-model table; live account quotas; recent requests. |
 | Settings | **Settings > Neuralwatt** with four tabs: **Overview**, **Models**, **Appearance**, **Advanced**. |
 
+> **About the screenshots:** every image in this README is rendered from the
+> plugin's own components with **fictional sample data** — invented account
+> names (`Main Account`, `Research Pool`, `Team Shared`), demo key hints
+> (`sk-…7Kq2`), sample quota figures and a generated usage history. No real
+> account, key, balance or usage data is shown.
+
+<p align="center">
+  <img src="assets/readme/usage-dashboard.png" width="860" alt="Neuralwatt usage dashboard with sample data: KPI cards, daily token chart, usage by model, live account quotas and recent requests" />
+</p>
+<p align="center"><em>Usage dashboard — detailed stats with sample data</em></p>
+
+### Sidebar and composer
+
+| Sidebar · Quota | Sidebar · Trend |
+| --- | --- |
+| <img src="assets/readme/sidebar-quota.png" width="300" alt="Sidebar Quota tab with period allowance, daily free energy and Credits bars; Credits row opens the dashboard" /> | <img src="assets/readme/sidebar-trend.png" width="300" alt="Sidebar Trend tab with 7 days and 30 days options, token, request and spend totals and a daily bar chart" /> |
+
+<img src="assets/readme/quota-popover.png" width="350" alt="Composer usage pill and open quota popover with sample accounts, quota bars, per-chat account switcher and updated time" />
+
 ### Settings tabs
 
 **Overview** manages the provider toggle and the account pool. Each account
@@ -55,6 +74,12 @@ pill preview and toggle the sidebar usage card.
 
 Saving validates the values and writes them to your profile through the DSH
 config editor; volatile fields apply without restarting the app.
+
+| Overview | Models |
+| --- | --- |
+| <img src="assets/readme/settings-overview.png" width="440" alt="Neuralwatt settings Overview with provider toggle and sample account pool cards" /> | <img src="assets/readme/settings-models.png" width="440" alt="Neuralwatt settings Models tab with sample catalogue list, bulk select controls and model details" /> |
+| **Appearance** | **Advanced** |
+| <img src="assets/readme/settings-appearance.png" width="440" alt="Neuralwatt settings Appearance tab with theme preview cards, usage pill options and sidebar toggle" /> | <img src="assets/readme/settings-advanced.png" width="440" alt="Neuralwatt settings Advanced tab with connection, cache and timeout, and retry settings" /> |
 
 ## Requirements
 
@@ -276,7 +301,14 @@ npm run typecheck  # tsc --noEmit
 npm test           # vitest: 51 tests
 npm run check      # manifest, exports, locale metadata, icon and bundle hygiene
 npm run verify     # build + typecheck + tests + check
+npm run screenshots # regenerate assets/readme/*.png with sample data (needs local Chrome or Edge)
 ```
+
+The README screenshots are not hand-made mock-ups: `scripts/screenshots/render.tsx`
+server-renders the real React components with a fictional `AppState`, and
+`scripts/screenshots/capture.mjs` captures them with headless Chromium through
+`playwright-core`. Set `SCREENSHOT_BROWSER` to an explicit executable path if
+Chrome/Edge is installed in a non-standard location.
 
 `lib/` is generated and intentionally not committed; run `npm run build`
 before installing from a checkout. Tests cover quota and catalogue
@@ -286,7 +318,7 @@ account failover, transport fallback, retry policy, the account pool, legacy
 `llm-pi-ai` migration planning and a server-render smoke pass of every UI
 surface.
 
-## Verification status (v0.2.7)
+## Verification status (v0.2.8)
 
 Verified on DSH `0.3.0-rc.4` (Windows, Desktop runtime via the bundled `dsh`
 CLI in isolated scratch profiles):

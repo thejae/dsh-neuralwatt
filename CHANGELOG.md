@@ -6,6 +6,32 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.8] - 2026-12-19
+
+### Added
+
+- README screenshot gallery in `assets/readme/` (sidebar Quota and Trend tabs,
+  composer quota popover, all four settings tabs and the usage dashboard),
+  rendered from the plugin's real components with fictional sample data.
+- `npm run screenshots` regenerates them through
+  `scripts/screenshots/render.tsx` + `capture.mjs` using headless Chromium
+  (`playwright-core` dev dependency).
+
+### Fixed
+
+- The selected theme card and selected usage-visibility card under Appearance
+  no longer look dimmed: selected radio cards stay enabled and simply ignore
+  clicks instead of being rendered with the disabled opacity.
+- Model details now label the priority tier field **Tier** instead of
+  **Transport**.
+- The recent-requests table header now reads **Latency** instead of **ms**,
+  matching values formatted as seconds or milliseconds.
+
+### Changed
+
+- `SettingsSection`, `SidebarCard` and `PluginPage` accept optional
+  `initial*` props used by embedded previews and the screenshot renderer.
+
 ## [0.2.7] - 2026-12-19
 
 ### Changed

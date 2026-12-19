@@ -14,14 +14,16 @@ export interface SidebarCardInjected {
 type SidebarTab = 'quota' | 'trend'
 type TrendRange = Extract<AnalyticsRange, '7d' | '30d'>
 
-export function SidebarCard(props: SidebarCardInjected & { wide?: boolean }) {
+export function SidebarCard(props: SidebarCardInjected & { wide?: boolean; initialTab?: SidebarTab; initialTrend?: AnalyticsReport }) {
   const { client, t, wide } = props
   const snapshot = useClient(client)
   const scheme = useScheme(client)
   const now = useNow()
-  const [tab, setTab] = useState<SidebarTab>('quota')
-  const [range, setRange] = useState<TrendRange>('7d')
-  const [trend, setTrend] = useState<AnalyticsReport | null>(null)
+  // The optional initial* props let embedded previews/tests choose a starting
+  // tab and supply data; slot registration never passes them.
+  const [tab, setTab] = useState<SidebarTab>(props.initialTab ?? 'quota')
+  const [range, setRange] = useState<TrendRange>(props.initialTrend?.range === '30d' ? '30d' : '7d')
+  const [trend, setTrend] = useState<AnalyticsReport | null>(props.initialTrend ?? null)
   const [trendLoading, setTrendLoading] = useState(false)
   const [trendError, setTrendError] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
