@@ -13,7 +13,7 @@ and open it again.** Closing the window can leave the Host process running.
 Settings → Neuralwatt shows a warning banner with both versions whenever the
 UI bundle and the running Host differ, for example:
 
-> The Neuralwatt Host is running v0.2.0 while this interface is v0.2.8.
+> The Neuralwatt Host is running v0.2.0 while this interface is v0.2.9.
 
 Once both versions match, **Appearance → Interface theme → DeepSeek Harness
 native** saves normally.

@@ -17,9 +17,10 @@ npm run verify      # build + typecheck + tests + check
 npm run screenshots # regenerate assets/readme/*.png with fictional sample data
 ```
 
-`lib/` is generated and gitignored; run `npm run build` before installing from
-a checkout. The screenshot generator is a dev tool and is not part of
-`npm run verify`.
+`lib/` is generated from `src/` by esbuild and committed so GitHub source
+installs are self-contained. Run `npm run build` after changing source; both
+bundle files are included in the npm tarball. The screenshot generator is a
+dev tool and is not part of `npm run verify`.
 
 ## Tests
 
@@ -55,12 +56,29 @@ components accept optional `initial*` props (`SettingsSection.initialTab`,
 initialReport`) for the renderer and embedded previews; slot registration never
 passes them.
 
-## Verification status (v0.2.8)
+## Releasing to npm
+
+1. Move the `[Unreleased]` entries in [CHANGELOG.md](../CHANGELOG.md) under the
+   new version and date, then update the version badge in the README.
+2. Bump the package and lockfile with
+   `npm version patch|minor|major --no-git-tag-version`, then run
+   `npm run build` so the committed bundles carry the new version.
+3. Run `npm run verify`, then inspect the package with `npm pack --dry-run`.
+4. Commit the release and create an annotated tag `v<version>`.
+5. Authenticate with `npm login` and publish with `npm publish` from the clean
+   tagged commit. The `prepublishOnly` script reruns `npm run verify` before the
+   tarball is uploaded. Push the release commit and tag.
+
+## Verification status (v0.2.9)
 
 Verified on DSH `0.3.0-rc.4` (Windows, Desktop runtime via the bundled `dsh`
 CLI in isolated scratch profiles):
 
 - Bundle installs from the local directory and is composed by the loader.
+- The packed npm tarball contains both built entries, the manifest, locales,
+  icon, docs and license; it installs as `dsh-neuralwatt@0.2.9` into an
+  isolated scratch profile and is composed by the loader. `npm run verify`
+  passes with 51 tests.
 - Host plugin registers the `neuralwatt` route, fetches the live catalogue
   (24 chat models at the time of testing), normalises pricing/limits/reasoning
   and writes reconciled model visibility back to the profile through the config

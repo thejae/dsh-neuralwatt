@@ -6,7 +6,7 @@
 
 [![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-0.3.x-0f766e?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white)](#requirements)
-[![Version](https://img.shields.io/badge/version-0.2.8-d55934?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.2.9-d55934?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-444444?style=flat-square)](LICENSE)
 
 
@@ -49,16 +49,16 @@
 
 ### Install
 
-#### Option 1 · CLI (GitHub source)
+#### Option 1 · npm (recommended)
 
 ```
-dsh plugin --profile web add github:thejae/dsh-neuralwatt
+dsh plugin --profile web add dsh-neuralwatt@latest
 ```
 
-The package is installed directly from this repository. It is not published on npm yet.
+Installs the published package from the npm registry.
 
-#### Option 2 · Self build
-1. **Build** the bundle from this checkout (`lib/` is generated):
+#### Option 2 · From source
+1. **Build** the bundles from this checkout:
    ```sh
    npm install
    npm run build

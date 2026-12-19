@@ -4,25 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.9] - 2026-12-19
 
 ### Added
 
+- Published `dsh-neuralwatt` on npm. `npm publish` now runs the full
+  `npm run verify` gate first via `prepublishOnly`.
 - `repository`, `homepage` and `bugs` metadata in `package.json` pointing at
   `thejae/dsh-neuralwatt`.
 - Built `lib/index.js` and `lib/client.js` are now tracked in Git so source
   installs from GitHub (`dsh plugin --profile web add
   github:thejae/dsh-neuralwatt`) include the `apply(ctx)` entry module and the
   client bundle.
-
-### Fixed
-
-- README CLI install command now uses the working GitHub source spec
-  `github:thejae/dsh-neuralwatt` instead of the not-yet-published npm package
-  name `dsh-neuralwatt@latest`.
-
-### Added
-
 - `package.json#dshWorkshop` (`omdsh-workshop-package/v1`) declaring the
   Profile Bundle integration, permissions, tested DSH version and
   `neuralwatt-chat-provider` capability for DSH Hub Workshop intake review.
@@ -31,6 +24,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- README install instructions now recommend the published npm package
+  (`dsh plugin --profile web add dsh-neuralwatt@latest`), with building from a
+  checkout as the fallback. Development notes now reflect that `lib/` is
+  committed and document the npm release flow.
 - **README rewritten** in a compact GitHub Flavored Markdown layout: centered
   badge header, hero screenshot, short feature highlights, quick start and a
   documentation index. Long-form material moved into focused guides under
@@ -38,6 +35,11 @@ All notable changes to this project are documented here. The format follows
   [screenshots](docs/screenshots.md), [architecture](docs/architecture.md)
   (with a Mermaid diagram), [troubleshooting](docs/troubleshooting.md) and
   [development](docs/development.md).
+
+### Security
+
+- Updated the runtime HTTP dependency `undici` to `7.30.5` (`^7.30.5`) and the
+  test runner Vitest to `4.1.12`; `npm audit` reports no vulnerabilities.
 
 ## [0.2.8] - 2026-12-19
 

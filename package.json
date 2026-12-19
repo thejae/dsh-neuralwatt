@@ -1,10 +1,10 @@
 {
   "name": "dsh-neuralwatt",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "description": "Neuralwatt model provider, energy-aware usage tracking and settings UI for DeepSeek Harness",
   "repository": {
     "type": "git",
-    "url": "https://github.com/thejae/dsh-neuralwatt.git"
+    "url": "git+https://github.com/thejae/dsh-neuralwatt.git"
   },
   "homepage": "https://github.com/thejae/dsh-neuralwatt#readme",
   "bugs": {
@@ -13,6 +13,9 @@
   "icon": "assets/icon.svg",
   "type": "module",
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "keywords": [
     "deepseek-harness",
     "dsh-plugin",
@@ -112,7 +115,8 @@
     "test": "vitest run",
     "check": "node scripts/check.mjs",
     "screenshots": "node scripts/screenshots/capture.mjs",
-    "verify": "npm run build && npm run typecheck && npm run test && npm run check"
+    "verify": "npm run build && npm run typecheck && npm run test && npm run check",
+    "prepublishOnly": "npm run verify"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "^4.2.1",
