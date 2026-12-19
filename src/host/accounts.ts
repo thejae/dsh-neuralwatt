@@ -104,7 +104,7 @@ export class AccountService {
       this.quotas.delete(id)
     }
     await this.options.writeConfig({ accounts: config.accounts.map(a => a.id === id ? next : a) })
-    if (input.enabled === false) { this.pins.delete(id); this.forgetSessionAccount(id) }
+    if (input.enabled === false) this.dropRoutesTo(id)
     this.options.onChanged?.()
     return next
   }
@@ -119,9 +119,18 @@ export class AccountService {
     this.quotas.delete(id)
     this.masked.delete(account.apiKeyEnv)
     this.lastUsedAt.delete(id)
-    for (const [session, ref] of this.pins) if (ref === id) this.pins.delete(session)
-    for (const [session, ref] of this.affinity) if (ref === id) this.affinity.delete(session)
+    this.dropRoutesTo(id)
     this.options.onChanged?.()
+  }
+
+  /** Forget every pin and affinity that points at one account (disabled or removed). */
+  private dropRoutesTo(accountId: string): void {
+    for (const [session, ref] of [...this.pins]) {
+      if (ref === accountId) { this.pins.delete(session); this.affinity.delete(session) }
+    }
+    for (const [session, ref] of [...this.affinity]) {
+      if (ref === accountId) this.affinity.delete(session)
+    }
   }
 
   private normalizeKey(raw: unknown): string {
@@ -299,11 +308,6 @@ export class AccountService {
     }
   }
 
-  sessionOf(accountId: string): string | undefined {
-    for (const [session, id] of this.affinity) if (id === accountId) return session
-    return undefined
-  }
-
   setSessionPin(sessionId: string, accountId: string | null): void {
     const account = accountId === null ? null : this.config().accounts.find(a => a.id === accountId && a.enabled)
     if (accountId !== null && !account) throw new AccountError('Account is not available in the pool', 400, 'NOT_AVAILABLE')
@@ -312,7 +316,10 @@ export class AccountService {
       this.affinity.set(sessionId, account.id)
       this.lastUsedAt.set(account.id, this.now())
     } else {
+      // Returning to Automatic drops both the pin and the old affinity so the
+      // next request re-ranks the pool by remaining headroom.
       this.pins.delete(sessionId)
+      this.affinity.delete(sessionId)
     }
     this.options.onChanged?.()
   }
@@ -331,12 +338,6 @@ export class AccountService {
   }
 
   getLastUsedAt(accountId: string): number | undefined { return this.lastUsedAt.get(accountId) }
-
-  private forgetSessionAccount(accountId: string): string | undefined {
-    // Only used when an account is disabled/removed: drop affinity pointing at it.
-    for (const [session, ref] of this.affinity) if (ref === accountId) this.affinity.delete(session)
-    return undefined
-  }
 
   dispose(): void {
     this.disposed = true
