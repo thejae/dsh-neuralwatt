@@ -51,6 +51,52 @@
       "platform": "web"
     }
   },
+  "dshWorkshop": {
+    "schema": "omdsh-workshop-package/v1",
+    "type": "plugin",
+    "integration": {
+      "protocol": "harness-profile",
+      "artifact": "cordis.patch.yml"
+    },
+    "install": {
+      "mode": "transactional",
+      "adapter": "profile-bundle",
+      "failurePolicy": "generation-rollback",
+      "touchesCurrentBeforeActivation": false
+    },
+    "lifecycle": {
+      "activation": "restart-profile",
+      "dispose": "supported"
+    },
+    "permissions": [
+      "config:write",
+      "credentials:read",
+      "credentials:write",
+      "filesystem:read",
+      "filesystem:write",
+      "llm:register",
+      "network:outbound",
+      "ui:extend",
+      "webserver:register"
+    ],
+    "compatibility": {
+      "dshVersions": [
+        "0.3.0-rc.4"
+      ]
+    },
+    "capability": {
+      "id": "neuralwatt-chat-provider",
+      "kind": "provider",
+      "invocation": "In a DSH 0.3.0-rc.4 profile with dsh-neuralwatt enabled and a valid Neuralwatt API key configured in Settings > Neuralwatt > Overview, open a chat, select deepseek-v4.1-flash from the Neuralwatt provider and send a short message.",
+      "expected": "The composer lists the enabled Neuralwatt models under the neuralwatt provider, streams back an assistant reply from Neuralwatt, and records the request in the usage dashboard and local ledger."
+    },
+    "evidence": {
+      "install": null,
+      "failureIsolation": null,
+      "hotReload": null,
+      "remove": null
+    }
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
     "compile": "node scripts/build.mjs",

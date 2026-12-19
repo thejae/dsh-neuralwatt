@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `package.json#dshWorkshop` (`omdsh-workshop-package/v1`) declaring the
+  Profile Bundle integration, permissions, tested DSH version and
+  `neuralwatt-chat-provider` capability for DSH Hub Workshop intake review.
+- README note authorizing DSH Plugin to list the repository and display its
+  plugin information.
+
 ### Changed
 
 - **README rewritten** in a compact GitHub Flavored Markdown layout: centered
