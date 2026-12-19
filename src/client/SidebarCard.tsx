@@ -97,7 +97,7 @@ export function SidebarCard(props: SidebarCardInjected & { wide?: boolean }) {
 
         {account ? (
           <div className="nw-sidebar__foot">
-            <span className="nw-small nw-faint">
+            <span className="nw-updated">
               {account.quotaFetchedAt ? t('updated', { time: formatClock(account.quotaFetchedAt, 'en') }) : '—'}
             </span>
             {state.accounts.length > 1 && enabled.length > 0

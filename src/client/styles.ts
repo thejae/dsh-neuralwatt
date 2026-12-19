@@ -98,6 +98,8 @@ export const PLUGIN_CSS = `
 .nw-muted { color: var(--nw-fg2); }
 .nw-faint { color: var(--nw-fg3); }
 .nw-small { font-size: 12px; }
+/* Timestamp meta: same 11.5px size as the quota detail lines (e.g. "$x remaining"). */
+.nw-updated { font-size: 11.5px; line-height: 1.5; color: var(--nw-fg3); font-variant-numeric: tabular-nums; }
 .nw-mono, .nw-num { font-variant-numeric: tabular-nums; }
 .nw-kicker { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--nw-fg3); }
 .nw-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -176,6 +176,7 @@ describe('client components render server-side without crashing', () => {
     expect(two.match(/nw-sidebar__foot/g)?.length).toBe(1)
     const foot = two.slice(two.indexOf('nw-sidebar__foot'))
     expect(foot).toContain('updated:')
+    expect(foot).toContain('class="nw-updated"')
     expect(foot).toContain('poolSummary')
     // Updated time appears once, after the metric rows, inside the footer.
     expect(two.match(/updated:/g)?.length).toBe(1)
@@ -214,6 +215,7 @@ describe('client components render server-side without crashing', () => {
     expect(html.match(/updated:/g)?.length).toBe(1)
     const footer = html.slice(html.indexOf('nw-pop__foot'))
     expect(footer).toContain('updated:')
+    expect(footer).toContain('class="nw-updated"')
     expect(footer).toContain('usageDashboard')
     // A single saved account still shows its quota metrics and status.
     expect(html).toContain('Credits')

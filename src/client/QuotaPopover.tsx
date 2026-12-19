@@ -92,7 +92,7 @@ export function QuotaPopoverBody(props: QuotaPopoverBodyProps) {
       ) : null}
 
       <div className="nw-pop__foot">
-        <span className="nw-small nw-faint">
+        <span className="nw-updated">
           {account.quotaFetchedAt ? t('updated', { time: formatClock(account.quotaFetchedAt, 'en') }) : t('liveQuota')}
         </span>
         <button type="button" className="nw-link" onClick={props.onOpenDashboard}>

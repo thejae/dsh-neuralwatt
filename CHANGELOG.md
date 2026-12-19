@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-19
+
+### Changed
+
+- The **Updated <time>** label in the sidebar footer and the composer quota
+  popover now uses the same 11.5px size as the quota detail line
+  (`$x remaining of $y`) instead of the larger 12px small-text size.
+
 ## [0.2.3] - 2026-12-19
 
 ### Changed
