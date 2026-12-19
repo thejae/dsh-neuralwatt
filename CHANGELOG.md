@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-19
+
+### Changed
+
+- **Sidebar Trend tab spacing:** a horizontal divider now separates the
+  **Quota | Trend** selector from the Trend pane's **7 days | 30 days**
+  control, with added vertical breathing room above and below the line.
+
 ## [0.2.5] - 2026-12-19
 
 ### Changed

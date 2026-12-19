@@ -225,6 +225,8 @@ export const PLUGIN_CSS = `
 .nw-sidebar__acct { min-width: 0; margin-left: auto; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 7px; border-radius: 6px; background: var(--nw-surface-2); color: var(--nw-fg2); font-size: 11px; font-weight: 600; max-width: 120px; }
 .nw-sidebar__tabs { display: flex; justify-content: center; }
 .nw-sidebar__body { min-height: 0; }
+.nw-trend-pane { display: flex; flex-direction: column; }
+.nw-sidebar__separator { flex: none; height: 1px; margin: 4px 0 16px; border: 0; background: var(--nw-border); }
 .nw-sidebar__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 9px; border-top: 1px solid var(--nw-border); }
 .nw-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 0 6px; color: var(--nw-fg2); font-size: 12px; text-align: left; }
 .nw-empty__title { font-weight: 600; color: var(--nw-fg); font-size: 12.5px; }

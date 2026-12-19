@@ -141,7 +141,7 @@ function QuotaTab(props: {
   )
 }
 
-function TrendTab(props: {
+export function TrendTab(props: {
   range: TrendRange
   onRange: (range: TrendRange) => void
   report: AnalyticsReport | null
@@ -156,7 +156,9 @@ function TrendTab(props: {
   const last = buckets.at(-1)
   const activeIndex = buckets.length - 1
   return (
-    <div>
+    <div className="nw-trend-pane">
+      {/* Breathing room between the Quota | Trend tabs and the 7/30-day control. */}
+      <hr className="nw-sidebar__separator" />
       <div className="nw-row nw-row--between" style={{ marginBottom: 8 }}>
         <span className="nw-section__title">{t('tabTrend')}</span>
         <Segmented<TrendRange>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { SettingsSection } from '../src/client/SettingsSection.tsx'
-import { SidebarCard } from '../src/client/SidebarCard.tsx'
+import { SidebarCard, TrendTab } from '../src/client/SidebarCard.tsx'
 import { ComposerUsage } from '../src/client/ComposerUsage.tsx'
 import { QuotaPopoverBody } from '../src/client/QuotaPopover.tsx'
 import { PluginPage } from '../src/client/PluginPage.tsx'
@@ -196,6 +196,27 @@ describe('client components render server-side without crashing', () => {
     expect(single).toContain('nw-sidebar__foot')
     expect(single.match(/nw-quota-row--clickable/g)?.length).toBe(1)
     expect(single).toContain('aria-label="Credits — openDashboardAria"')
+  })
+
+  it('puts a separator with breathing room between the tabs and the Trend range control', () => {
+    const state = makeState()
+    const html = renderToStaticMarkup(
+      <TrendTab range="30d" onRange={() => {}} report={state.analytics} loading={false} error={null} stateUpdatedAt={state.updatedAt} t={t} />,
+    )
+    expect(html.startsWith('<div class="nw-trend-pane"><hr class="nw-sidebar__separator"/>')).toBe(true)
+    // The separator comes before the Trend heading and 7/30-day segmented control.
+    expect(html.indexOf('nw-sidebar__separator')).toBeLessThan(html.indexOf('tabTrend'))
+    expect(html.indexOf('nw-sidebar__separator')).toBeLessThan(html.indexOf('trendRange7'))
+    expect(html.indexOf('nw-sidebar__separator')).toBeLessThan(html.indexOf('trendRange30'))
+    expect(html.match(/nw-sidebar__separator/g)?.length).toBe(1)
+    // The range label appears only in the segmented control, never after the chart;
+    // the Today / Daily average note remains.
+    expect(html.match(/trendRange7/g)?.length).toBe(1)
+    expect(html.match(/trendRange30/g)?.length).toBe(1)
+    expect(html.lastIndexOf('trendRange30')).toBeLessThan(html.indexOf('nw-trend-note'))
+    expect(html.match(/nw-trend-note/g)?.length).toBe(1)
+    expect(html).toContain('today')
+    expect(html).toContain('dailyAverage')
   })
 
   it('hides the account switcher with one saved account and moves the updated time to the footer', () => {

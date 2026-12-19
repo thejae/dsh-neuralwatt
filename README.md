@@ -273,7 +273,7 @@ the UI and Host differ.
 npm install
 npm run build      # bundles lib/index.js and lib/client.js with esbuild
 npm run typecheck  # tsc --noEmit
-npm test           # vitest: 50 tests
+npm test           # vitest: 51 tests
 npm run check      # manifest, exports, locale metadata, icon and bundle hygiene
 npm run verify     # build + typecheck + tests + check
 ```
@@ -286,7 +286,7 @@ account failover, transport fallback, retry policy, the account pool, legacy
 `llm-pi-ai` migration planning and a server-render smoke pass of every UI
 surface.
 
-## Verification status (v0.2.5)
+## Verification status (v0.2.6)
 
 Verified on DSH `0.3.0-rc.4` (Windows, Desktop runtime via the bundled `dsh`
 CLI in isolated scratch profiles):
