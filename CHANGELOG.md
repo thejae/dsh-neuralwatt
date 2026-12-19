@@ -6,6 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-19
+
+### Changed
+
+- **Composer quota popover with a single account.** The "Account for this
+  chat" section is hidden while only one account is saved, since it would
+  only repeat that account. It returns as soon as a second account is saved;
+  the popover also uses the single account directly for its summary.
+- **Updated time moved to the popover footer.** The `Updated <time>` line now
+  replaces the static "Live quota" label at the bottom-left of the popover
+  (falling back to "Live quota" only before the first quota snapshot). Reset
+  times remain beside each quota bar.
+
+### Added
+
+- `QuotaPopoverBody` is a standalone presentational component with SSR tests
+  for one account, multiple accounts and the no-snapshot fallback.
+
 ## [0.2.0] - 2026-12-19
 
 ### Added

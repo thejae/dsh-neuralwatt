@@ -31,6 +31,11 @@ export function selectedProviderId(selection: DirectorySelection | null | undefi
   return selection?.provider
 }
 
+/** The composer popover only offers per-chat switching when more than one account is saved. */
+export function shouldShowAccountSwitcher(accounts: readonly AccountView[]): boolean {
+  return accounts.length > 1
+}
+
 export const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 export function formatAxisLabel(date: string): string {

@@ -12,7 +12,7 @@ chatting, and review token, energy and estimated spending by model.
 | --- | --- |
 | Model provider | Registers the `neuralwatt` route. Discovers chat models from `GET /v1/models` with pricing, context window, max output, modalities, capabilities and reasoning efforts. |
 | Account pool | Up to 20 API keys, each stored in the DSH credential store. New chats use the enabled account with the most remaining capacity; requests fail over before any output on auth, quota, rate-limit and transport errors. Session affinity and per-chat pinning let you choose manually from the composer pill. |
-| Conversation input bar | A pill-shaped level-fill usage bar beside the composer, showing the routed account and primary quota usage. Clicking it opens live quota bars, reset times and account switching for that chat. Visibility: **Auto** (only when a Neuralwatt model is selected), **Always** or **Off**. |
+| Conversation input bar | A pill-shaped level-fill usage bar beside the composer, showing the routed account and primary quota usage. Clicking it opens live quota bars, reset times, the last-updated time in the footer and, when more than one account is saved, account switching for that chat. With a single saved account the switcher section is hidden. Visibility: **Auto** (only when a Neuralwatt model is selected), **Always** or **Off**. |
 | Sidebar | A usage card above Settings with **Quota** (period allowance, daily free energy, credits, key allowance) and **Trend** (7/30-day token, request and spend totals with a daily bar chart). Toggle in Appearance. |
 | Plugin page | A full **Usage dashboard** in the main area (sidebar panel entry). Filters by account and range (today, 7, 30, 90 days); KPI cards; switchable daily chart for tokens, cost, energy or requests; usage-by-model table; live account quotas; recent requests. |
 | Settings | **Settings > Neuralwatt** with four tabs: **Overview**, **Models**, **Appearance**, **Advanced**. |
@@ -261,7 +261,7 @@ apart from React.
 npm install
 npm run build      # bundles lib/index.js and lib/client.js with esbuild
 npm run typecheck  # tsc --noEmit
-npm test           # vitest: 46 tests
+npm test           # vitest: 49 tests
 npm run check      # manifest, exports, locale metadata, icon and bundle hygiene
 npm run verify     # build + typecheck + tests + check
 ```
@@ -274,7 +274,7 @@ account failover, transport fallback, retry policy, the account pool, legacy
 `llm-pi-ai` migration planning and a server-render smoke pass of every UI
 surface.
 
-## Verification status (v0.2.0)
+## Verification status (v0.2.1)
 
 Verified on DSH `0.3.0-rc.4` (Windows, Desktop runtime via the bundled `dsh`
 CLI in isolated scratch profiles):

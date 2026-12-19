@@ -13,9 +13,11 @@ while you chat.
   to the next account on authentication, quota, rate-limit and transport
   errors before any output is emitted. Existing chats keep their account.
 - **Composer usage pill** — a pill-shaped level-fill bar beside the composer.
-  Click it for live quota bars, reset times and a per-chat account pin. With
-  **Auto** visibility it only appears while the selected model is a Neuralwatt
-  model.
+  Click it for live quota bars, reset times and the last-updated time in the
+  popover footer. When more than one account is saved, the popover also offers
+  a per-chat account pin ("Account for this chat"); with a single saved account
+  that section is hidden. With **Auto** visibility the pill only appears while
+  the selected model is a Neuralwatt model.
 - **Sidebar usage card** — **Quota** shows period allowance, daily free energy,
   credits and key allowance as fill bars; **Trend** shows 7- or 30-day token,
   request and estimated-spend totals with a daily bar chart.

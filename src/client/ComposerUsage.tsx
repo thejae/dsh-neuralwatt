@@ -1,10 +1,11 @@
 import { useCallback, useRef, useState } from 'react'
-import { PROVIDER_ID, type AccountView, type AppState } from '../shared/types.ts'
-import { clampPercent, cx, formatClock, formatPercent, formatReset, TONE_LABEL } from '../shared/format.ts'
+import { PROVIDER_ID } from '../shared/types.ts'
+import { clampPercent, formatPercent } from '../shared/format.ts'
 import { errorText, type NeuralwattClient } from './client.ts'
-import { NeuralwattMark, IconRefresh, IconChevronRight } from './icons.tsx'
-import { enabledAccounts, pickBestAccount, resolveSessionAccount, selectedProviderId, type TranslateFn } from './helpers.ts'
-import { LevelBar, MetricRows, Popover, Spinner, useClient, useDirectorySelection, useNow, useScheme, type DirectoryStore } from './ui.tsx'
+import { NeuralwattMark } from './icons.tsx'
+import { resolveSessionAccount, selectedProviderId, type TranslateFn } from './helpers.ts'
+import { QuotaPopoverBody } from './QuotaPopover.tsx'
+import { Popover, useClient, useDirectorySelection, useNow, useScheme, type DirectoryStore } from './ui.tsx'
 
 export interface ComposerUsageInjected {
   client: NeuralwattClient
@@ -33,7 +34,6 @@ export function ComposerUsage(props: ComposerUsageInjected) {
   const providerId = selectedProviderId(selection?.pending ?? selection?.current)
   if (config.usageDisplay === 'auto' && providerId !== PROVIDER_ID) return null
 
-  const enabled = enabledAccounts(state.accounts)
   const { account, pinned } = resolveSessionAccount(state, sessionId)
   const summary = account?.quotaSummary ?? null
   const primary = summary?.primary
@@ -96,67 +96,19 @@ export function ComposerUsage(props: ComposerUsageInjected) {
       </button>
       {open ? (
         <Popover anchor={anchorRef.current} onClose={close} label={t('quotaTitle')} scheme={scheme} theme={config.theme}>
-          <div className="nw-pop__head">
-            <span className="nw-brand__mark"><NeuralwattMark size={15} /></span>
-            <div className="nw-grow nw-col" style={{ gap: 0 }}>
-              <span className="nw-pop__title">{t('quotaTitle')}</span>
-              <span className="nw-small nw-muted">{account.name} · {formatPercent(pct)} · {TONE_LABEL[tone]}</span>
-            </div>
-            <button type="button" className="nw-icon-btn" aria-label={t('refreshQuota')} title={t('refreshQuota')} onClick={() => { void refresh() }} disabled={refreshing}>
-              {refreshing ? <Spinner /> : <IconRefresh size={15} />}
-            </button>
-          </div>
-
-          {account.quotaError ? <div className="nw-alert nw-alert--error" role="alert">{t('quotaError')}: {account.quotaError}</div> : null}
-          {summary && summary.metrics.length > 0
-            ? <MetricRows metrics={summary.metrics} t={t} now={now} />
-            : <p className="nw-muted nw-small" style={{ margin: '4px 0 8px' }}>{t('noQuota')}</p>}
-          {account.quotaFetchedAt ? <div className="nw-small nw-faint">{t('updated', { time: formatClock(account.quotaFetchedAt, 'en') })}{summary?.primary.resetsAt ? ` · ${formatReset(summary.primary.resetsAt, now)}` : ''}</div> : null}
-
-          <div className="nw-pop__section">
-            <div className="nw-row nw-row--between" style={{ marginBottom: 6 }}>
-              <span className="nw-kicker">{t('sessionAccount')}</span>
-              {pinned ? <span className="nw-badge nw-badge--accent">{t('pinnedBadge')}</span> : null}
-            </div>
-            <div className="nw-col" role="group" aria-label={t('sessionAccount')} style={{ gap: 2 }}>
-              <button type="button" className="nw-account-option" aria-pressed={!pinned} disabled={busyId !== null} onClick={() => { void pin(null) }}>
-                <span className="nw-radio" aria-hidden="true" />
-                <span className="nw-grow nw-col" style={{ gap: 0 }}>
-                  <span style={{ fontWeight: 600 }}>{t('pinAuto')}{pickBestAccount(enabled) ? ` — ${pickBestAccount(enabled)!.name}` : ''}</span>
-                  <span className="nw-small nw-faint">{t('pinAutoHint')}</span>
-                </span>
-                {busyId === '__auto__' ? <Spinner /> : null}
-              </button>
-              {enabled.map((item: AccountView) => {
-                const selected = pinned && account.id === item.id
-                const itemPct = item.quotaSummary?.primary.usedPercent ?? null
-                return (
-                  <button key={item.id} type="button" className="nw-account-option" aria-pressed={selected} disabled={busyId !== null} onClick={() => { void pin(item.id) }}>
-                    <span className="nw-radio" aria-hidden="true" />
-                    <span className="nw-grow nw-col" style={{ gap: 0 }}>
-                      <span style={{ fontWeight: 600 }}>{item.name}</span>
-                      <span className="nw-small nw-faint">
-                        {item.quotaSummary ? `${item.quotaSummary.primary.label} ${formatPercent(itemPct)}` : t('quotaLoading')}
-                        {!item.configured ? ' · ' + t('keyLabel') + ' ?' : ''}
-                      </span>
-                    </span>
-                    {busyId === item.id ? <Spinner /> : item.quotaSummary ? (
-                      <span style={{ width: 42 }}><LevelBar value={itemPct} tone={item.quotaSummary.primary.tone} /></span>
-                    ) : null}
-                  </button>
-                )
-              })}
-            </div>
-            {pinError ? <div className="nw-alert nw-alert--error" role="alert" style={{ marginTop: 8 }}>{pinError}</div> : null}
-            <p className="nw-small nw-faint" style={{ margin: '8px 2px 0' }}>{t('perChatHint')}</p>
-          </div>
-
-          <div className="nw-pop__foot">
-            <span className="nw-small nw-faint">{t('liveQuota')}</span>
-            <button type="button" className="nw-link" onClick={() => { close(); client.openPage() }}>
-              {t('usageDashboard')}<IconChevronRight size={13} />
-            </button>
-          </div>
+          <QuotaPopoverBody
+            account={account}
+            accounts={state.accounts}
+            pinned={pinned}
+            busyId={busyId}
+            pinError={pinError}
+            refreshing={refreshing}
+            t={t}
+            now={now}
+            onPin={(accountId) => { void pin(accountId) }}
+            onRefresh={() => { void refresh() }}
+            onOpenDashboard={() => { close(); client.openPage() }}
+          />
         </Popover>
       ) : null}
     </div>

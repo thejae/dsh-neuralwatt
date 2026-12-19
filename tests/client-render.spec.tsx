@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { SettingsSection } from '../src/client/SettingsSection.tsx'
 import { SidebarCard } from '../src/client/SidebarCard.tsx'
 import { ComposerUsage } from '../src/client/ComposerUsage.tsx'
+import { QuotaPopoverBody } from '../src/client/QuotaPopover.tsx'
 import { PluginPage } from '../src/client/PluginPage.tsx'
 import { OverviewTab } from '../src/client/settings/OverviewTab.tsx'
 import { ModelsTab } from '../src/client/settings/ModelsTab.tsx'
@@ -165,6 +166,67 @@ describe('client components render server-side without crashing', () => {
     expect(page).toContain('dailyActivity')
     expect(page).toContain('liveAccounts')
     expect(page).toContain('Main Account')
+  })
+
+  it('hides the account switcher with one saved account and moves the updated time to the footer', () => {
+    const state = makeState()
+    const account = state.accounts[0]!
+    const html = renderToStaticMarkup(
+      <QuotaPopoverBody
+        account={account} accounts={[account]} pinned={false} busyId={null} pinError={null} refreshing={false}
+        t={t} now={Date.now()} onPin={() => {}} onRefresh={() => {}} onOpenDashboard={() => {}}
+      />,
+    )
+    expect(html).not.toContain('sessionAccount')
+    expect(html).not.toContain('perChatHint')
+    expect(html).not.toContain('nw-pop__section')
+    expect(html).not.toContain('liveQuota')
+    // The updated time appears once, and inside the footer beside the dashboard link.
+    expect(html.match(/updated:/g)?.length).toBe(1)
+    const footer = html.slice(html.indexOf('nw-pop__foot'))
+    expect(footer).toContain('updated:')
+    expect(footer).toContain('usageDashboard')
+    // A single saved account still shows its quota metrics and status.
+    expect(html).toContain('Credits')
+    expect(html).toContain('Period allowance')
+    expect(html.indexOf('updated:')).toBeGreaterThan(html.indexOf('Period allowance'))
+    expect(html).toContain('elevated')
+  })
+
+  it('shows the per-chat account switcher when more than one account is saved', () => {
+    const state = makeState()
+    const [primary, backup] = state.accounts
+    const html = renderToStaticMarkup(
+      <QuotaPopoverBody
+        account={primary!} accounts={[primary!, { ...backup!, enabled: true }]} pinned busyId={null} pinError={null} refreshing={false}
+        t={t} now={Date.now()} onPin={() => {}} onRefresh={() => {}} onOpenDashboard={() => {}}
+      />,
+    )
+    expect(html).toContain('sessionAccount')
+    expect(html).toContain('pinnedBadge')
+    expect(html).toContain('pinAuto')
+    expect(html).toContain('perChatHint')
+    // Automatic + one option per enabled account.
+    expect(html.match(/class="nw-account-option"/g)?.length).toBe(3)
+    expect(html.indexOf('nw-pop__section')).toBeLessThan(html.indexOf('nw-pop__foot'))
+    // Updated time now lives in the footer, not above the switcher.
+    const section = html.slice(html.indexOf('nw-pop__section'), html.indexOf('nw-pop__foot'))
+    expect(section).not.toContain('updated:')
+    expect(html.slice(html.indexOf('nw-pop__foot'))).toContain('updated:')
+  })
+
+  it('falls back to Live quota in the footer when no snapshot time exists yet', () => {
+    const state = makeState()
+    const account = { ...state.accounts[0]!, quotaFetchedAt: undefined, quotaError: null }
+    const html = renderToStaticMarkup(
+      <QuotaPopoverBody
+        account={account} accounts={[account]} pinned={false} busyId={null} pinError={null} refreshing={false}
+        t={t} now={Date.now()} onPin={() => {}} onRefresh={() => {}} onOpenDashboard={() => {}}
+      />,
+    )
+    const footer = html.slice(html.indexOf('nw-pop__foot'))
+    expect(footer).toContain('liveQuota')
+    expect(footer).not.toContain('updated:')
   })
 
   it('shows an empty-account state gracefully', () => {
