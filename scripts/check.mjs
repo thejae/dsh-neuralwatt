@@ -60,6 +60,17 @@ if (pkg.icon) {
 const patch = await readFile('cordis.patch.yml', 'utf8')
 if (!/id:\s*neuralwatt/.test(patch) || !/name:\s*dsh-neuralwatt/.test(patch)) fail('cordis.patch.yml does not insert the neuralwatt row')
 
+// Cordis throws when a plugin reads a service outside its inject list. The
+// client entry reads `scope.theme`; it must therefore inject `theme`.
+const clientEntry = await readFile('src/client/index.tsx', 'utf8')
+const injectList = clientEntry.match(/export const inject\s*=\s*\[([^\]]*)\]/)?.[1] ?? ''
+if (/\bscope\.theme\b/.test(clientEntry)) {
+  for (const service of ['slots', 'locale', 'theme']) {
+    if (!new RegExp(`['"]${service}['"]`).test(injectList)) fail(`src/client/index.tsx reads scope.${service} but does not inject "${service}"`)
+  }
+}
+if (/\bscope\.layout\b/.test(clientEntry) && !/inject\(\[['"]layout['"]\]/.test(clientEntry)) fail('src/client/index.tsx reads layout without ctx.inject')
+
 // Client source must not import Harness client packages at runtime.
 const walk = async (directory) => {
   const entries = await readdir(directory, { withFileTypes: true })

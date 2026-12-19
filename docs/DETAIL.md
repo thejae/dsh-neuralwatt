@@ -39,9 +39,12 @@ while you chat.
 4. Pick a **Neuralwatt** model in the composer and start chatting.
 
 If your profile already declares a Neuralwatt route through
-`@deepseek-ai/dsh-llm-pi-ai`, remove that `neuralwatt` block first so the
-plugin can register the `neuralwatt` provider route. A duplicate route is
-reported on the Overview tab and logged.
+`@deepseek-ai/dsh-llm-pi-ai`, the plugin absorbs it automatically on startup:
+the legacy `neuralwatt` provider is removed from `llm-pi-ai`, its `apiKeyEnv`
+credential reference becomes a pool account when the pool is empty, and a
+custom legacy `baseURL` is kept when the gateway is still the default. The
+Overview tab notes the migration. A route owned by any other plugin is
+reported on the Overview tab and in the Host log.
 
 ## How quota is interpreted
 

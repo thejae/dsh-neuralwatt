@@ -1,4 +1,4 @@
-# dsh-neuralwatt
+﻿# dsh-neuralwatt
 
 Neuralwatt model provider, quota-aware account pool and energy-aware usage
 tracking for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness).
@@ -15,24 +15,24 @@ chatting, and review token, energy and estimated spending by model.
 | Conversation input bar | A pill-shaped level-fill usage bar beside the composer, showing the routed account and primary quota usage. Clicking it opens live quota bars, reset times and account switching for that chat. Visibility: **Auto** (only when a Neuralwatt model is selected), **Always** or **Off**. |
 | Sidebar | A usage card above Settings with **Quota** (period allowance, daily free energy, credits, key allowance) and **Trend** (7/30-day token, request and spend totals with a daily bar chart). Toggle in Appearance. |
 | Plugin page | A full **Usage dashboard** in the main area (sidebar panel entry). Filters by account and range (today, 7, 30, 90 days); KPI cards; switchable daily chart for tokens, cost, energy or requests; usage-by-model table; live account quotas; recent requests. |
-| Settings | **Settings → Neuralwatt** with four tabs: **Overview**, **Models**, **Appearance**, **Advanced**. |
+| Settings | **Settings â†’ Neuralwatt** with four tabs: **Overview**, **Models**, **Appearance**, **Advanced**. |
 
 ### Settings tabs
 
-**Overview** — enable/disable the provider; manage the account pool. Each
+**Overview** â€” enable/disable the provider; manage the account pool. Each
 account card shows its credit balance, period allowance, daily free energy and
 key allowance as fill bars, with a per-account on/off switch, remove action,
 quota refresh and an add-account form (name + API key, verified before saving).
 
-**Models** — automatically enable new models (on by default); refresh the
+**Models** â€” automatically enable new models (on by default); refresh the
 catalogue; search all models; toggle models on the left; inspect the selected
 model on the right (context window, max output, input/output modalities,
 reasoning efforts and default, pricing per 1M tokens, capabilities, tier).
 
-**Appearance** — conversation input bar usage display (Auto / Always / Off)
+**Appearance** â€” conversation input bar usage display (Auto / Always / Off)
 with a live pill preview; sidebar usage card toggle.
 
-**Advanced** — everything can be overridden:
+**Advanced** â€” everything can be overridden:
 
 | Group | Setting | Default |
 | --- | --- | --- |
@@ -66,7 +66,7 @@ config editor; volatile fields apply without restarting the app.
    npm run build
    ```
 
-2. In DSH Desktop or DSH Web open **Plugins → Add plugin → Local path** and
+2. In DSH Desktop or DSH Web open **Plugins â†’ Add plugin â†’ Local path** and
    enter the absolute path to this checkout, or add the directory through the
    CLI:
 
@@ -75,17 +75,36 @@ config editor; volatile fields apply without restarting the app.
    ```
 
    Enable the bundle when prompted and reload if the plugin is not live yet.
-3. Open **Settings → Neuralwatt → Overview → Add account**, enter a name and
+3. Open **Settings â†’ Neuralwatt â†’ Overview â†’ Add account**, enter a name and
    your API key.
 4. Pick a **Neuralwatt** model in the chat composer.
 
-### Coming from a `llm-pi-ai` Neuralwatt route?
+### Already have a `neuralwatt` provider in your profile?
 
-Remove the `neuralwatt:` entry from your `llm-pi-ai` `providers` block in
-`cordis.patch.yml` first. Two plugins cannot register the same `neuralwatt`
-route; if the route is taken, the Overview tab shows **Provider route not
-registered** and the Host log explains why. Then set your default model (if
-needed):
+If your profile already declares a Neuralwatt provider through
+`@deepseek-ai/dsh-llm-pi-ai` (for example from an earlier manual setup), the
+plugin **absorbs it automatically on startup**:
+
+- the `neuralwatt` entry is removed from the `llm-pi-ai` `providers` block, so
+  the two plugins never compete for the `neuralwatt` route id;
+- its `apiKeyEnv` credential reference is carried over as a pool account
+  (`Neuralwatt`, id `migrated-â€¦`) when your account pool is still empty â€” the
+  key itself stays in the DSH credential store, nothing is copied into config;
+- a custom `baseURL` from the legacy entry is kept when your gateway URL is
+  still the default;
+- the Overview tab shows a note that the migration happened.
+
+Saved model selections such as `provider: neuralwatt` keep working, because
+the plugin registers the same `neuralwatt` route and the live catalog contains
+the same model ids. The legacy per-model overrides are not copied; models come
+from the live catalog and can be toggled under **Models**.
+
+If you installed the plugin before this behaviour existed, restart DSH once so
+the Host half reloads. If another plugin (not `llm-pi-ai`) owns the
+`neuralwatt` route, the Overview tab still shows **Provider route not
+registered** with the route error; remove that conflicting provider manually.
+
+A default model can be set as usual:
 
 ```yaml
 - id: agent-default-model
@@ -97,19 +116,19 @@ needed):
 ## How it works
 
 ```
-┌──────────────────────── DSH Host ────────────────────────┐
-│ src/index.ts                                             │
-│  ├─ NeuralwattAdapter (streaming SSE chat completions)   │
-│  ├─ AccountService (keys, /v1/quota, routing, pins)      │
-│  ├─ ModelCatalog (GET /v1/models, disk cache, visibility)│
-│  ├─ UsageLedger (per-request usage, analytics)           │
-│  └─ /api/neuralwatt/* same-origin JSON API               │
-└───────────────▲──────────────────────────────────────────┘
-                │ fetch (session cookie)
-┌───────────────┴──────── DSH Client ──────────────────────┐
-│ ComposerUsage pill · SidebarCard · PluginPage             │
-│ SettingsSection (Overview/Models/Appearance/Advanced)     │
-└───────────────────────────────────────────────────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ DSH Host â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚ src/index.ts                                             â”‚
+â”‚  â”œâ”€ NeuralwattAdapter (streaming SSE chat completions)   â”‚
+â”‚  â”œâ”€ AccountService (keys, /v1/quota, routing, pins)      â”‚
+â”‚  â”œâ”€ ModelCatalog (GET /v1/models, disk cache, visibility)â”‚
+â”‚  â”œâ”€ UsageLedger (per-request usage, analytics)           â”‚
+â”‚  â””â”€ /api/neuralwatt/* same-origin JSON API               â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â–²â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
+                â”‚ fetch (session cookie)
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”´â”€â”€â”€â”€â”€â”€â”€â”€ DSH Client â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”
+â”‚ ComposerUsage pill Â· SidebarCard Â· PluginPage             â”‚
+â”‚ SettingsSection (Overview/Models/Appearance/Advanced)     â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”˜
 ```
 
 ### Request flow
@@ -117,7 +136,7 @@ needed):
 1. `prepareCall`/`stream` resolve the model, convert DSH messages to OpenAI
    Chat Completions (`tools`, `reasoning_effort`, inline images for vision
    models, placeholders for text-only models) and pick up to N accounts in
-   order: session pin → session affinity → ranked by remaining headroom.
+   order: session pin â†’ session affinity â†’ ranked by remaining headroom.
 2. Each attempt streams from `POST {gateway}/chat/completions` with
    `stream_options.include_usage`. An idle-read timer enforces
    `streamIdleTimeoutMs`; the whole call is bounded by `requestTimeoutMs`.
@@ -134,14 +153,14 @@ needed):
 Neuralwatt bills energy (kWh) against included allowances, credits or a key
 cap. The plugin shows **used percentages** of:
 
-- **Period allowance** — `subscription.kwh_used / kwh_included`
-- **Daily free energy** — `daily_free_energy.kwh_used / kwh_included`
-- **Credits** — `balance.credits_used_usd / total_credits_usd`
-- **Key allowance** — `key.allowance.spent_usd / limit_usd`
+- **Period allowance** â€” `subscription.kwh_used / kwh_included`
+- **Daily free energy** â€” `daily_free_energy.kwh_used / kwh_included`
+- **Credits** â€” `balance.credits_used_usd / total_credits_usd`
+- **Key allowance** â€” `key.allowance.spent_usd / limit_usd`
 
-Tone thresholds: `< 60%` normal, `60–79%` elevated, `80–99%` near limit,
-`100%` reached. The pill displays the primary resource in the order period →
-daily → credits → key. Quota is cached for at most 30 seconds per account;
+Tone thresholds: `< 60%` normal, `60â€“79%` elevated, `80â€“99%` near limit,
+`100%` reached. The pill displays the primary resource in the order period â†’
+daily â†’ credits â†’ key. Quota is cached for at most 30 seconds per account;
 after a request the account's quota is refreshed on the next poll.
 
 ### Retry and transport
@@ -216,7 +235,7 @@ imported at runtime apart from React.
 npm install
 npm run build      # bundles lib/index.js and lib/client.js with esbuild
 npm run typecheck  # tsc --noEmit
-npm test           # vitest: 41 tests
+npm test           # vitest: 45 tests
 npm run check      # manifest, exports, locale metadata, icon and bundle hygiene
 npm run verify     # build + typecheck + tests + check
 ```
@@ -226,9 +245,10 @@ before installing from a checkout. Tests cover quota and catalogue
 normalization, visibility reconciliation, cost estimation, analytics buckets,
 settings validation, chat payload conversion, SSE decoding, adapter streaming,
 account failover, transport fallback, retry policy, the account pool and a
-server-render smoke pass of every UI surface.
+server-render smoke pass of every UI surface and legacy `llm-pi-ai`
+migration planning.
 
-## Verification status (v0.1.0)
+## Verification status (v0.1.1)
 
 Verified on DSH `0.3.0-rc.4` (Windows, Desktop runtime via the bundled `dsh`
 CLI in an isolated scratch profile):
@@ -260,7 +280,7 @@ Not verified in this environment:
 
 ## Changelog and license
 
-See [CHANGELOG.md](CHANGELOG.md). MIT licensed — see [LICENSE](LICENSE).
+See [CHANGELOG.md](CHANGELOG.md). MIT licensed â€” see [LICENSE](LICENSE).
 
 The plugin layout and feature set are inspired by
 [Duskriver/dsh-opencode-go](https://github.com/Duskriver/dsh-opencode-go);

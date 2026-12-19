@@ -359,6 +359,8 @@ export interface AppState {
   busy: boolean
   /** Present when the provider route could not be registered (for example a duplicate provider id). */
   routeError?: string
+  /** Set once after absorbing a legacy `llm-pi-ai` Neuralwatt provider into this plugin. */
+  migrationNote?: string
 }
 
 export interface ApiError {

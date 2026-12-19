@@ -10,7 +10,8 @@ import {
   type ApiResult, type AppState,
 } from './shared/types.ts'
 import { SettingsError, pickerSettingsKey, validateSettingsPatch } from './shared/settings.ts'
-import { HttpTransport } from './host/http.ts'
+import { errorMessage, HttpTransport } from './host/http.ts'
+import { planLegacyMigration } from './host/migrate.ts'
 import { AccountError, AccountService } from './host/accounts.ts'
 import { ModelCatalog } from './host/catalog.ts'
 import { UsageLedger } from './host/usage.ts'
@@ -47,9 +48,15 @@ export function apply(ctx: Context, raw?: unknown): void {
   const http = new HttpTransport()
   const ledger = new UsageLedger()
 
-  const editorOf = (): { edit: (entry: unknown, change: (current: Record<string, unknown>) => Record<string, unknown>) => Promise<void> } | undefined => {
-    return ctx.get('configEditor') as never
+  type EntryLike = { options?: { name?: string; config?: Record<string, unknown> } }
+  type ConfigChange = (current: Record<string, unknown>) => Record<string, unknown>
+  type ConfigEditorLike = {
+    edit: (entry: unknown, change: ConfigChange) => Promise<void>
+    /** Like `edit`, but also rewrites a row whose plugin is switched off or failed to activate. */
+    editRow?: (entry: unknown, change: ConfigChange) => Promise<void>
+    entries?: () => EntryLike[]
   }
+  const editorOf = (): ConfigEditorLike | undefined => ctx.get('configEditor') as never
   const entryOf = (): unknown => (ctx.fiber as unknown as { entry?: unknown }).entry
   const writable = (): boolean => editorOf() !== undefined && entryOf() !== undefined
 
@@ -62,6 +69,11 @@ export function apply(ctx: Context, raw?: unknown): void {
 
   let registration: AdapterRegistrationHandle | undefined
   let routeError: string | undefined
+  const migration = {
+    done: false, busy: false, retries: 0,
+    timer: undefined as ReturnType<typeof setTimeout> | undefined,
+    note: undefined as string | undefined,
+  }
 
   const refreshPickers = (): void => {
     try { (ctx as unknown as { emit(event: string, ...args: unknown[]): void }).emit('llm/models-updated', PROVIDER_ID) } catch { /* no pickers */ }
@@ -113,6 +125,9 @@ export function apply(ctx: Context, raw?: unknown): void {
       } catch (error) {
         routeError = error instanceof Error ? error.message : String(error)
         ctx.logger?.warn?.(`dsh-neuralwatt: could not register provider "${PROVIDER_ID}": ${routeError}`)
+        // A profile that already configured Neuralwatt through llm-pi-ai owns the
+        // route; absorb that provider into our account pool and retry.
+        queueMigration()
       }
     } else if (!config.enabled && registration) {
       registration()
@@ -147,15 +162,103 @@ export function apply(ctx: Context, raw?: unknown): void {
     }
   }
 
+  /**
+   * Integrate a `neuralwatt` provider already declared under `llm-pi-ai` in
+   * the user's profile. Its credential reference and custom gateway URL move
+   * into this plugin, and the old provider entry is removed so the two
+   * plugins never fight over the same route id.
+   */
+  async function migrateLegacyPiAi(): Promise<'migrated' | 'none' | 'not-ready'> {
+    if (migration.done || migration.busy) return 'none'
+    const editor = editorOf()
+    if (!editor || typeof editor.entries !== 'function' || !entryOf()) return 'not-ready'
+    let entries: EntryLike[]
+    try { entries = editor.entries() } catch { return 'not-ready' }
+    const pi = entries.find(candidate => candidate.options?.name === '@deepseek-ai/dsh-llm-pi-ai')
+    if (!pi) return 'not-ready'
+    const providers = pi.options?.config?.providers
+    const legacy = providers && typeof providers === 'object' ? (providers as Record<string, unknown>).neuralwatt : undefined
+    if (legacy === undefined) return 'none'
+    if (!current().enabled) return 'none'
+    migration.busy = true
+    try {
+      const change: ConfigChange = currentRaw => {
+        const existing = currentRaw.providers && typeof currentRaw.providers === 'object'
+          ? currentRaw.providers as Record<string, unknown> : {}
+        const nextProviders = { ...existing }
+        delete nextProviders.neuralwatt
+        return { ...currentRaw, providers: nextProviders }
+      }
+      // If pi-ai already lost the duplicate-route race its fiber is failed,
+      // and only `editRow` accepts a failed row.
+      if (typeof editor.editRow === 'function') await editor.editRow(pi, change)
+      else await editor.edit(pi, change)
+      const plan = planLegacyMigration(legacy, current())
+      const patch: Partial<NeuralwattConfig> = {}
+      if (plan.account) patch.accounts = [plan.account]
+      if (plan.baseURL) patch.baseURL = plan.baseURL
+      if (Object.keys(patch).length > 0) await writeConfig(patch)
+      migration.done = true
+      migration.retries = 0
+      migration.note = plan.account
+        ? `Migrated the existing Neuralwatt provider from llm-pi-ai: credential ${plan.account.apiKeyEnv} now feeds the "${plan.account.name}" account.`
+        : 'Migrated the existing Neuralwatt provider from llm-pi-ai. Review the account pool and gateway URL.'
+      ctx.logger?.info?.('dsh-neuralwatt: ' + migration.note)
+      sync()
+      return 'migrated'
+    } catch (error) {
+      ctx.logger?.warn?.(`dsh-neuralwatt: could not migrate the legacy llm-pi-ai Neuralwatt provider yet: ${errorMessage(error)}`)
+      return 'not-ready'
+    } finally {
+      migration.busy = false
+    }
+  }
+
+  function queueMigration(): void {
+    if (migration.done || migration.busy || migration.timer !== undefined || migration.retries >= 8) return
+    if (!current().enabled) return
+    migration.retries += 1
+    migration.timer = setTimeout(() => {
+      migration.timer = undefined
+      void migrateLegacyPiAi().then(result => {
+        if (result === 'migrated') { sync(); return }
+        if (result === 'not-ready' && !registration) queueMigration()
+      })
+    }, 350)
+    migration.timer.unref?.()
+  }
+
   ctx.effect(() => {
     sync()
+    const startMigration = (): void => {
+      void migrateLegacyPiAi().then(result => {
+        if (result === 'migrated') sync()
+        else if (result === 'not-ready') queueMigration()
+      })
+    }
+    if (current().enabled) startMigration()
     void catalog.load().then(() => catalog.ensureFresh()).catch(() => {})
     void ledger.load().catch(() => {})
     void accounts.refreshAll(false).catch(() => {})
     const onVolatile = (): void => { sync() }
     const stop = (ctx as unknown as { on(event: string, listener: () => void): () => void }).on('loader/volatile-update', onVolatile)
+    // llm-pi-ai swaps its route set atomically; once it drops `neuralwatt` the
+    // freed route is ours to claim.
+    const onAdapters = (): void => {
+      if (!current().enabled || registration) return
+      const timer = setTimeout(() => {
+        if (!current().enabled || registration) return
+        syncAdapter()
+        if (!registration) queueMigration()
+      }, 0)
+      timer.unref?.()
+    }
+    const stopAdapters = (ctx as unknown as { on(event: string, listener: () => void): () => void }).on('llm/adapters-updated', onAdapters)
     return () => {
+      if (migration.timer !== undefined) clearTimeout(migration.timer)
+      migration.timer = undefined
       try { stop() } catch { /* already removed */ }
+      try { stopAdapters() } catch { /* already removed */ }
       registration?.()
       registration = undefined
       accounts.dispose()
@@ -200,6 +303,7 @@ export function apply(ctx: Context, raw?: unknown): void {
       updatedAt: Date.now(),
       busy: false,
       ...(routeError ? { routeError } : {}),
+      ...(migration.note ? { migrationNote: migration.note } : {}),
     }
   }
 

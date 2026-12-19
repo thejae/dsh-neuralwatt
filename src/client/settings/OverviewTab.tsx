@@ -73,6 +73,7 @@ export function OverviewTab({ client, t, state, writable }: SettingsTabProps) {
           </div>
         </Alert>
       ) : null}
+      {state.migrationNote ? <Alert tone="info">{state.migrationNote}</Alert> : null}
       {error ? <Alert tone="error">{error}</Alert> : null}
 
       <div className="nw-section" style={{ marginTop: 6 }}>

@@ -12,7 +12,9 @@ import { PluginPage } from './PluginPage.tsx'
 
 const NS = 'settings.neuralwatt'
 
-export const inject = ['slots', 'locale']
+// `theme` must be injected explicitly: Cordis throws when a plugin reads a
+// service that is not in its inject list, and every surface reads the scheme.
+export const inject = ['slots', 'locale', 'theme']
 
 function mountStyles(): () => void {
   if (typeof document === 'undefined' || document.head === null) return () => {}
@@ -62,8 +64,12 @@ export function apply(ctx: Context): void {
   const t: TranslateFn = (key, params) => translate((activeLocale().startsWith('zh') ? zh : en) as unknown as Record<string, string>, key, params)
 
   const scheme: { getSnapshot(): Scheme; subscribe(listener: () => void): () => void } = {
-    getSnapshot: () => scope.theme?.getTheme?.()?.active?.colorScheme === 'dark' ? 'dark' : 'light',
-    subscribe: listener => scope.on('theme/change', listener),
+    getSnapshot: () => {
+      try { return scope.theme?.getTheme?.()?.active?.colorScheme === 'dark' ? 'dark' : 'light' } catch { return 'light' }
+    },
+    subscribe: listener => {
+      try { return scope.on('theme/change', listener) } catch { return () => {} }
+    },
   }
 
   let layout: { selectPanel(id: string): unknown } | undefined

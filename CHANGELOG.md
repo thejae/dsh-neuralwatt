@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-19
+
+### Fixed
+
+- **Settings → Neuralwatt no longer shows a blank page.** The client entry
+  injected `slots` and `locale` but read the `theme` service to follow the
+  host's light/dark scheme. Cordis rejects reading a service that is not in
+  the plugin's `inject` list, so every registered surface threw during its
+  first render and the slot renderer retired the crashed entries. `theme` is
+  now injected and reads are guarded.
+- **Profiles that already register `neuralwatt` through `llm-pi-ai` are
+  migrated automatically.** On startup the plugin removes the legacy
+  `neuralwatt` provider from `llm-pi-ai`, carries its `apiKeyEnv` credential
+  reference into a pool account when the pool is empty, keeps a custom legacy
+  gateway URL when the configured URL is still the default, then claims the
+  freed `neuralwatt` route. If the legacy `llm-pi-ai` row lost the duplicate
+  route race and failed to activate, migration uses `editRow` so the failed
+  row can still be rewritten. The Overview tab reports the migration.
+- Removed the "remove your `llm-pi-ai` Neuralwatt provider first" limitation
+  from the installation steps.
+
 ## [0.1.0] - 2026-12-19
 
 ### Added
