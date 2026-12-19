@@ -24,9 +24,15 @@ while you chat.
   between tokens, cost, energy and requests, and review usage by model, live
   account quotas and recent requests.
 - **Settings → Neuralwatt** — four tabs: Overview (provider and account pool),
-  Models (auto-enable toggle, refresh, search, per-model toggles and details),
-  Appearance (input-bar visibility, sidebar toggle) and Advanced (gateway URL,
-  transport, proxy, cache, timeouts and retries).
+  Models (auto-enable toggle, refresh, search, per-model toggles, **Select
+  all** / **Deselect all** bulk buttons and details), Appearance (interface
+  theme preview cards, input-bar visibility, sidebar toggle) and Advanced
+  (gateway URL, transport, proxy, cache, timeouts and retries).
+- **Interface themes** — Appearance offers **Neuralwatt** (warm paper, deep ink
+  green and terracotta) and **DeepSeek Harness native** (maps every surface to
+  the host's own theme colours and surfaces). Both options render a live
+  preview thumbnail of the palette; the choice applies immediately to the pill,
+  popover, sidebar card, settings page and usage dashboard.
 
 ## Getting started
 
@@ -35,7 +41,10 @@ while you chat.
    Neuralwatt API key. The key is verified against `GET /v1/quota` before it is
    stored in the DSH credential store under `DSH_NEURALWATT_ACCOUNT_<id>`.
 3. Optional: in the **Models** tab, turn off **Automatically enable new
-   models**, refresh the catalog and enable only the models you want.
+   models**, refresh the catalog and enable only the models you want (or use
+   **Deselect all** / **Select all** for the whole catalog). In **Appearance**
+   you can switch between the Neuralwatt palette and the DeepSeek Harness
+   native theme colours.
 4. Pick a **Neuralwatt** model in the composer and start chatting.
 
 If your profile already declares a Neuralwatt route through

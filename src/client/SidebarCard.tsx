@@ -56,7 +56,7 @@ export function SidebarCard(props: SidebarCardInjected & { wide?: boolean }) {
   const toggleTab = (next: SidebarTab) => setTab(next)
 
   return (
-    <div className="nw-root" data-nw-scheme={scheme}>
+    <div className="nw-root" data-nw-scheme={scheme} data-nw-theme={state.config.theme}>
       <div className="nw-sidebar">
         <div className="nw-sidebar__head">
           <span className="nw-brand">

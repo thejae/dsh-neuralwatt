@@ -3,7 +3,7 @@ import {
   normalizeQuota, parseModelCatalog, reconcileModelVisibility, summarizeQuota, estimateCostUsd, quotaMetrics,
 } from '../src/shared/quota.ts'
 import { buildAnalytics, rangeStart } from '../src/shared/analytics.ts'
-import { validateSettingsPatch, resolveConfig, assertBaseURL, assertProxyURL, SettingsError } from '../src/shared/settings.ts'
+import { validateSettingsPatch, resolveConfig, assertBaseURL, assertProxyURL, applyModelVisibility, SettingsError } from '../src/shared/settings.ts'
 import { formatKwh, formatTokens, formatUsd, formatReset, formatPercent } from '../src/shared/format.ts'
 import { makeConfig, sampleModel, sampleQuota } from './support/fixtures.ts'
 import type { UsageRecord } from '../src/shared/types.ts'
@@ -167,14 +167,29 @@ describe('analytics', () => {
 describe('settings validation', () => {
   it('accepts valid editable fields and normalizes URLs', () => {
     const patch = validateSettingsPatch({
-      enabled: false, autoEnableNewModels: false, usageDisplay: 'always', showSidebar: false,
+      enabled: false, autoEnableNewModels: false, usageDisplay: 'always', showSidebar: false, theme: 'harness',
       baseURL: 'https://api.neuralwatt.com/v1/', transport: 'http', proxyURL: 'http://127.0.0.1:8080',
       refreshMinutes: 30, streamIdleTimeoutMs: 120000, requestPreparationTimeoutMs: 30000, requestTimeoutMs: 600000,
       retryMode: 'always', maxRetries: 2, maxRetryDelayMs: 5000,
     })
     expect(patch.baseURL).toBe('https://api.neuralwatt.com/v1')
     expect(patch.transport).toBe('http')
+    expect(patch.theme).toBe('harness')
     expect(patch.maxRetries).toBe(2)
+    expect(validateSettingsPatch({ theme: 'neuralwatt' })).toEqual({ theme: 'neuralwatt' })
+    expect(() => validateSettingsPatch({ theme: 'solarized' })).toThrow(/neuralwatt or harness/)
+  })
+
+  it('applies bulk model visibility overrides without dropping manual choices', () => {
+    const base = makeConfig({ knownModelIds: ['a'], modelVisibility: { a: false, b: true } })
+    const disabled = applyModelVisibility(base, ['b', 'c'], false)
+    expect(disabled.modelVisibility).toEqual({ a: false, b: false, c: false })
+    expect(disabled.knownModelIds.sort()).toEqual(['a', 'b', 'c'])
+    const enabled = applyModelVisibility(disabled, ['a', 'b', 'c'], true)
+    expect(enabled.modelVisibility).toEqual({ a: true, b: true, c: true })
+    // Unknown ids are ignored, and the source config is not mutated.
+    expect(applyModelVisibility(base, ['', 42 as never], true)).toEqual({ knownModelIds: ['a'], modelVisibility: { a: false, b: true } })
+    expect(base.modelVisibility).toEqual({ a: false, b: true })
   })
 
   it('rejects unknown keys, read-only keys and invalid values', () => {

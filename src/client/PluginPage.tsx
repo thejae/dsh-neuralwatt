@@ -56,7 +56,7 @@ export function PluginPage({ client, t }: PluginPageInjected) {
   const accounts = state?.accounts ?? []
 
   return (
-    <div className="nw-root nw-page" data-nw-scheme={scheme}>
+    <div className="nw-root nw-page" data-nw-scheme={scheme} data-nw-theme={state?.config.theme ?? 'neuralwatt'}>
       <div className="nw-page__scroller">
         <div className="nw-page__inner">
           <header className="nw-page__header">

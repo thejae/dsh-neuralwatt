@@ -25,13 +25,18 @@ allowance as fill bars, with a per-account on/off switch, remove action, quota
 refresh and an add-account form (name + API key, verified before saving).
 
 **Models** has an automatically-enable-new-models switch (on by default), a
-refresh button and a searchable list of all models. Toggle models on the left
-and inspect the selected model on the right: context window, max output,
+refresh button, **Select all** and **Deselect all** buttons for the whole
+catalogue, and a searchable list of all models. Toggle models on the left and
+inspect the selected model on the right: context window, max output,
 input/output modalities, reasoning efforts and default, pricing per 1M tokens,
 capabilities and tier.
 
-**Appearance** sets the conversation input bar usage display (Auto / Always /
-Off) with a live pill preview, and toggles the sidebar usage card.
+**Appearance** lets you pick the interface theme from two option cards with
+live previews: **Neuralwatt** (default warm paper, deep ink green and terracotta
+palette) or **DeepSeek Harness native** (uses the host's own theme colours and
+surfaces instead of Neuralwatt green). Below the theme selector you can set
+the conversation input bar usage display (Auto / Always / Off) with a live
+pill preview and toggle the sidebar usage card.
 
 **Advanced** allows every setting to be overridden:
 
@@ -167,6 +172,22 @@ reached. The pill displays the primary resource in the order period, daily,
 credits, key. Quota is cached for at most 30 seconds per account; after a
 request the account's quota is refreshed on the next poll.
 
+### Interface themes
+
+`theme` in plugin config selects the palette for every surface this plugin
+renders:
+
+- **`neuralwatt`** (default) - warm paper `#fdfcf7`, deep ink green `#081a17`
+  and terracotta `#d55934`, following the host's light/dark scheme.
+- **`harness`** - maps every semantic variable to the current host theme
+  tokens (`--dsw-alias-bg-base`, `--dsw-alias-bg-layer-*`,
+  `--dsw-alias-label-*`, `--dsw-alias-border-*`, `--dsw-alias-brand-primary`,
+  `--dsw-alias-state-*`), so buttons, bars, pills, cards, the portaled quota
+  popover and the dashboard use the host's own colours and surfaces.
+
+Both options are shown as radio cards in **Settings > Neuralwatt > Appearance**
+with a miniature preview of the palette. Changes save immediately.
+
 ### Retry and transport
 
 - **Normal** retry mode reports a retry policy to DSH for transient failures
@@ -240,7 +261,7 @@ apart from React.
 npm install
 npm run build      # bundles lib/index.js and lib/client.js with esbuild
 npm run typecheck  # tsc --noEmit
-npm test           # vitest: 45 tests
+npm test           # vitest: 46 tests
 npm run check      # manifest, exports, locale metadata, icon and bundle hygiene
 npm run verify     # build + typecheck + tests + check
 ```
@@ -253,7 +274,7 @@ account failover, transport fallback, retry policy, the account pool, legacy
 `llm-pi-ai` migration planning and a server-render smoke pass of every UI
 surface.
 
-## Verification status (v0.1.2)
+## Verification status (v0.2.0)
 
 Verified on DSH `0.3.0-rc.4` (Windows, Desktop runtime via the bundled `dsh`
 CLI in isolated scratch profiles):
@@ -274,6 +295,10 @@ CLI in isolated scratch profiles):
   `llm-pi-ai` Neuralwatt provider: the patch was rewritten to `providers: {}`,
   a `migrated-...` account referencing the old `apiKeyEnv` was added, the
   migration note appeared in state, and `routeError` stayed empty.
+- Bulk model visibility (`set-enabled-many` over all 24 models) and the
+  `theme` setting were exercised end-to-end through the authenticated API on a
+  scratch web profile: Deselect all left 0 enabled models, Select all restored
+  24, and `theme: "harness"` saved and read back from state.
 
 Not verified in this environment:
 

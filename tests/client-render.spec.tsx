@@ -85,7 +85,10 @@ describe('client components render server-side without crashing', () => {
     expect(html).toContain('Main Account')
     expect(html).toContain('sk-…3456')
     expect(html).toContain('data-nw-scheme="dark"')
+    expect(html).toContain('data-nw-theme="neuralwatt"')
     expect(html).toContain('nw-switch')
+    const harness = renderToStaticMarkup(<SettingsSection client={fakeClient(makeState({ theme: 'harness' }))} t={t} />)
+    expect(harness).toContain('data-nw-theme="harness"')
   })
 
   it('renders each settings tab', () => {
@@ -104,11 +107,25 @@ describe('client components render server-side without crashing', () => {
     expect(models).toContain('$0.60')
     expect(models).toContain('reasoningEfforts')
     expect(models).toContain('nw-price-grid')
+    expect(models).toContain('selectAll')
+    expect(models).toContain('deselectAll')
+    expect(models).toContain('selectAllHint')
+    expect(models).toContain('deselectAllHint')
+    expect(models).toContain('title="selectAllHint"')
+    expect(models).toContain('title="deselectAllHint"')
+    expect(models.match(/title="selectAllHint"/g)?.length).toBe(1)
+    expect(models.match(/title="deselectAllHint"/g)?.length).toBe(1)
 
     const appearance = renderToStaticMarkup(<AppearanceTab {...props} />)
     expect(appearance).toContain('usageDisplayLabel')
     expect(appearance).toContain('showSidebar')
     for (const mode of ['modeAuto', 'modeAlways', 'modeOff']) expect(appearance).toContain(mode)
+    for (const theme of ['themeSection', 'themeNeuralwatt', 'themeHarness', 'themePreviewPeriod', 'themePreviewPill']) expect(appearance).toContain(theme)
+    expect(appearance.match(/class="nw-theme-card"/g)?.length).toBe(2)
+    expect(appearance.match(/class="nw-theme-preview nw-root"/g)?.length).toBe(2)
+    expect(appearance).toContain('data-nw-theme="harness"')
+    expect(appearance).toContain('data-nw-theme="neuralwatt"')
+    expect(appearance).toContain('aria-checked="true"')
 
     const advanced = renderToStaticMarkup(<AdvancedTab {...props} />)
     for (const label of ['gatewayUrl', 'transportLabel', 'proxyLabel', 'refreshMinutes', 'streamIdleTimeout', 'requestPrepTimeout', 'requestTimeout', 'retryMode', 'maxRetries', 'maxRetryDelay']) {

@@ -42,7 +42,7 @@ export function ComposerUsage(props: ComposerUsageInjected) {
 
   if (!account) {
     return (
-      <div className="nw-root" data-nw-scheme={scheme}>
+      <div className="nw-root" data-nw-scheme={scheme} data-nw-theme={config.theme}>
         <button
           ref={anchorRef} type="button" className="nw-pill" data-tone="unknown" aria-haspopup="dialog" aria-expanded={open}
           onClick={() => setOpen(value => !value)}
@@ -52,7 +52,7 @@ export function ComposerUsage(props: ComposerUsageInjected) {
           <span className="nw-pill__label">{t('pillSetup')}</span>
         </button>
         {open ? (
-          <Popover anchor={anchorRef.current} onClose={close} label={t('quotaTitle')}>
+          <Popover anchor={anchorRef.current} onClose={close} label={t('quotaTitle')} scheme={scheme} theme={config.theme}>
             <div className="nw-pop__head">
               <span className="nw-brand__mark"><NeuralwattMark size={15} /></span>
               <span className="nw-pop__title">{t('quotaTitle')}</span>
@@ -84,7 +84,7 @@ export function ComposerUsage(props: ComposerUsageInjected) {
 
   const aria = t('pillAria', { percent: pct === null ? t('noQuota') : formatPercent(pct) })
   return (
-    <div className="nw-root" data-nw-scheme={scheme}>
+    <div className="nw-root" data-nw-scheme={scheme} data-nw-theme={config.theme}>
       <button
         ref={anchorRef} type="button" className="nw-pill" data-tone={tone} aria-haspopup="dialog" aria-expanded={open}
         onClick={() => { setPinError(null); setOpen(value => !value) }} aria-label={aria} title={aria}
@@ -95,7 +95,7 @@ export function ComposerUsage(props: ComposerUsageInjected) {
         <span className="nw-pill__pct">{pct === null ? '—' : formatPercent(pct)}</span>
       </button>
       {open ? (
-        <Popover anchor={anchorRef.current} onClose={close} label={t('quotaTitle')}>
+        <Popover anchor={anchorRef.current} onClose={close} label={t('quotaTitle')} scheme={scheme} theme={config.theme}>
           <div className="nw-pop__head">
             <span className="nw-brand__mark"><NeuralwattMark size={15} /></span>
             <div className="nw-grow nw-col" style={{ gap: 0 }}>

@@ -57,7 +57,7 @@ export function SettingsSection(props: SettingsSectionInjected) {
   const tabProps: SettingsTabProps = { client, t, state, writable: state.writable }
 
   return (
-    <div className="nw-root" data-nw-scheme={scheme}>
+    <div className="nw-root" data-nw-scheme={scheme} data-nw-theme={state.config.theme}>
       <div className="nw-settings">
         <div className="nw-settings__head">
           <div>

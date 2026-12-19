@@ -6,6 +6,29 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-19
+
+### Added
+
+- **Models: Select all / Deselect all.** Two toolbar buttons enable every model
+  in the catalogue or hide every model from the picker in one action, backed by
+  a new Host `set-enabled-many` models action and the shared
+  `applyModelVisibility` helper.
+- **Appearance: Interface theme.** A radio-card selector with a live preview
+  thumbnail for each option: **Neuralwatt** (default warm paper, ink green and
+  terracotta) and **DeepSeek Harness native** (maps every surface, bar, pill,
+  popover card and dashboard panel onto the host's `--dsw-alias-*` theme
+  tokens and follows the host light/dark scheme). Saved as `theme` in the
+  plugin config and applied immediately to the composer pill, quota popover,
+  sidebar card, settings page and usage dashboard.
+
+### Fixed
+
+- The portaled composer quota popover now carries the active color scheme and
+  interface theme instead of falling back to the light Neuralwatt palette.
+- Added a mojibake guard to the manifest check for README, changelog, detail
+  document and locale dictionaries.
+
 ## [0.1.2] - 2026-12-19
 
 ### Changed

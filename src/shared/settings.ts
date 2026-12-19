@@ -5,6 +5,7 @@ import {
   MAX_ACCOUNTS,
   NUMERIC_LIMITS,
   RETRY_MODES,
+  THEME_MODES,
   TRANSPORTS,
   USAGE_DISPLAY_MODES,
   type AccountConfig,
@@ -102,6 +103,10 @@ export function validateSettingsPatch(input: unknown): SettingsPatch {
     if (typeof raw.showSidebar !== 'boolean') fail('Sidebar must be a boolean')
     patch.showSidebar = raw.showSidebar
   }
+  if ('theme' in raw) {
+    if (!(THEME_MODES as readonly unknown[]).includes(raw.theme)) fail('Interface theme must be neuralwatt or harness')
+    patch.theme = raw.theme as NeuralwattConfig['theme']
+  }
   if ('usageDisplay' in raw) {
     if (!(USAGE_DISPLAY_MODES as readonly unknown[]).includes(raw.usageDisplay)) fail('Input bar usage display must be auto, always or off')
     patch.usageDisplay = raw.usageDisplay as NeuralwattConfig['usageDisplay']
@@ -134,6 +139,7 @@ export function resolveConfig(raw: unknown): NeuralwattConfig {
   if (typeof source.enabled === 'boolean') config.enabled = source.enabled
   if (typeof source.autoEnableNewModels === 'boolean') config.autoEnableNewModels = source.autoEnableNewModels
   if (typeof source.showSidebar === 'boolean') config.showSidebar = source.showSidebar
+  if ((THEME_MODES as readonly unknown[]).includes(source.theme)) config.theme = source.theme as NeuralwattConfig['theme']
   if ((USAGE_DISPLAY_MODES as readonly unknown[]).includes(source.usageDisplay)) config.usageDisplay = source.usageDisplay as NeuralwattConfig['usageDisplay']
   if (typeof source.baseURL === 'string') config.baseURL = assertBaseURL(source.baseURL)
   if ((TRANSPORTS as readonly unknown[]).includes(source.transport)) config.transport = source.transport as NeuralwattConfig['transport']
@@ -154,6 +160,22 @@ export function resolveConfig(raw: unknown): NeuralwattConfig {
     config.modelVisibility = visibility
   }
   return config
+}
+
+/** Return the next visibility state after manually enabling or hiding one or more models. */
+export function applyModelVisibility(
+  config: Pick<NeuralwattConfig, 'knownModelIds' | 'modelVisibility'>,
+  ids: readonly string[],
+  enabled: boolean,
+): { knownModelIds: string[]; modelVisibility: Record<string, boolean> } {
+  const known = new Set(config.knownModelIds)
+  const visibility: Record<string, boolean> = { ...config.modelVisibility }
+  for (const id of ids) {
+    if (typeof id !== 'string' || id.length === 0) continue
+    known.add(id)
+    visibility[id] = enabled
+  }
+  return { knownModelIds: [...known], modelVisibility: visibility }
 }
 
 /** Stream-key settings: only these fields force a new picker snapshot when changed. */

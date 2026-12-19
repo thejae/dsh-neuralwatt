@@ -21,9 +21,11 @@ export const MAX_ACCOUNTS = 20
 export type Transport = 'websocket' | 'http'
 export type UsageDisplayMode = 'auto' | 'always' | 'off'
 export type RetryMode = 'normal' | 'always'
+export type ThemeMode = 'neuralwatt' | 'harness'
 export const TRANSPORTS: readonly Transport[] = ['websocket', 'http']
 export const USAGE_DISPLAY_MODES: readonly UsageDisplayMode[] = ['auto', 'always', 'off']
 export const RETRY_MODES: readonly RetryMode[] = ['normal', 'always']
+export const THEME_MODES: readonly ThemeMode[] = ['neuralwatt', 'harness']
 export const ANALYTICS_RANGES = ['today', '7d', '30d', '90d'] as const
 export type AnalyticsRange = (typeof ANALYTICS_RANGES)[number]
 
@@ -43,6 +45,8 @@ export interface NeuralwattConfig {
   modelVisibility: Record<string, boolean>
   usageDisplay: UsageDisplayMode
   showSidebar: boolean
+  /** Palette for every plugin surface: Neuralwatt's warm/ink/terracotta look or the host's own theme tokens. */
+  theme: ThemeMode
   baseURL: string
   transport: Transport
   proxyURL: string
@@ -86,6 +90,7 @@ export const DEFAULT_CONFIG: Readonly<NeuralwattConfig> = Object.freeze({
   modelVisibility: {},
   usageDisplay: 'auto',
   showSidebar: true,
+  theme: 'neuralwatt',
   baseURL: DEFAULT_BASE_URL,
   transport: 'websocket',
   proxyURL: '',
@@ -100,7 +105,7 @@ export const DEFAULT_CONFIG: Readonly<NeuralwattConfig> = Object.freeze({
 
 /** Settings the Advanced / Appearance forms may change through the settings API. */
 export const EDITABLE_SETTINGS = [
-  'enabled', 'autoEnableNewModels', 'usageDisplay', 'showSidebar', 'baseURL', 'transport', 'proxyURL',
+  'enabled', 'autoEnableNewModels', 'usageDisplay', 'showSidebar', 'theme', 'baseURL', 'transport', 'proxyURL',
   'refreshMinutes', 'streamIdleTimeoutMs', 'requestPreparationTimeoutMs', 'requestTimeoutMs',
   'retryMode', 'maxRetries', 'maxRetryDelayMs',
 ] as const

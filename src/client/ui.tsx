@@ -4,7 +4,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { clampPercent, cx, formatPercent, formatReset } from '../shared/format.ts'
-import type { UsageTone } from '../shared/types.ts'
+import type { ThemeMode, UsageTone } from '../shared/types.ts'
 import type { NeuralwattClient, Scheme } from './client.ts'
 
 export function useClient(client: NeuralwattClient) {
@@ -138,6 +138,9 @@ export function Popover(props: {
   label: string
   children: ReactNode
   width?: number
+  /** The portal leaves the page's `.nw-root`, so it carries its own scheme/theme. */
+  scheme?: Scheme
+  theme?: ThemeMode
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null)
   const [position, setPosition] = useState<{ left: number; bottom: number; maxHeight: number } | null>(null)
@@ -171,7 +174,10 @@ export function Popover(props: {
 
   if (typeof document === 'undefined') return null
   return createPortal(
-    <div className="nw-root nw-pop-anchor" onMouseDown={(event) => { if (event.target === event.currentTarget) props.onClose() }}>
+    <div
+      className="nw-root nw-pop-anchor" data-nw-scheme={props.scheme ?? 'light'} data-nw-theme={props.theme ?? 'neuralwatt'}
+      onMouseDown={(event) => { if (event.target === event.currentTarget) props.onClose() }}
+    >
       <div
         ref={panelRef} className="nw-pop" role="dialog" aria-modal="false" aria-label={props.label} tabIndex={-1}
         style={position ? { left: position.left, bottom: position.bottom, maxHeight: position.maxHeight, width: Math.min(props.width ?? 340, window.innerWidth - 16) } : { visibility: 'hidden' }}

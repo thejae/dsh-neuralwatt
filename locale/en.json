@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Neuralwatt",
-    "description": "Adds Neuralwatt as a model provider with a quota-aware account pool, a composer usage pill, sidebar Quota and Trend views, a detailed usage dashboard by model, and four-tab settings. Neuralwatt's public gateway streams over HTTP SSE; the WebSocket option falls back to SSE when the gateway does not accept an upgrade. Spend figures are estimates from listed token prices.",
+    "description": "Adds Neuralwatt as a model provider with a quota-aware account pool, a composer usage pill, sidebar Quota and Trend views, a detailed usage dashboard by model, and four-tab settings. Neuralwatt's public gateway streams over HTTP SSE; the WebSocket option falls back to SSE when the gateway does not accept an upgrade. Spend figures are estimates from listed token prices. The interface palette can use Neuralwatt's palette or follow the host's native theme tokens.",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import type { ModelInfo } from '../../shared/types.ts'
 import { formatClock, formatTokens } from '../../shared/format.ts'
 import { errorText } from '../client.ts'
-import { IconRefresh, IconSearch } from '../icons.tsx'
+import { IconCheck, IconClose, IconRefresh, IconSearch } from '../icons.tsx'
 import { Alert, Spinner, Toggle } from '../ui.tsx'
 import { tierLabel } from '../helpers.ts'
 import type { SettingsTabProps } from './types.ts'
@@ -67,6 +67,22 @@ export function ModelsTab({ client, t, state, writable }: SettingsTabProps) {
     try { await client.models({ action: 'set-enabled', id: model.id, enabled: next }) } catch (caught) { setError(errorText(caught)) } finally { setBusy(null) }
   }
 
+  const allOn = models.length > 0 && models.every(model => enabled(model.id))
+  const allOff = models.length > 0 && models.every(model => !enabled(model.id))
+  const bulk = async (next: boolean) => {
+    if (models.length === 0) return
+    setBusy(next ? 'bulk:on' : 'bulk:off')
+    setError(null)
+    setNotice(null)
+    try {
+      await client.models({ action: 'set-enabled-many', ids: models.map(model => model.id), enabled: next })
+    } catch (caught) {
+      setError(errorText(caught))
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const refreshButton = (
     <button type="button" className="nw-btn nw-btn--sm" onClick={() => { void refresh() }} disabled={busy !== null || !state.config.enabled}>
       {busy === 'refresh' ? <Spinner /> : <IconRefresh size={14} />}{busy === 'refresh' ? t('refreshing') : t('refreshModels')}
@@ -93,6 +109,12 @@ export function ModelsTab({ client, t, state, writable }: SettingsTabProps) {
             <span className="nw-search__icon"><IconSearch size={14} /></span>
             <input className="nw-input nw-input--sm" type="search" value={query} placeholder={t('searchModels')} aria-label={t('searchModels')} onChange={event => setQuery(event.target.value)} />
           </div>
+          <button type="button" className="nw-btn nw-btn--sm" onClick={() => { void bulk(true) }} disabled={!writable || busy !== null || allOn} title={t('selectAllHint')}>
+            {busy === 'bulk:on' ? <Spinner /> : <IconCheck size={14} />}{t('selectAll')}
+          </button>
+          <button type="button" className="nw-btn nw-btn--sm" onClick={() => { void bulk(false) }} disabled={!writable || busy !== null || allOff} title={t('deselectAllHint')}>
+            {busy === 'bulk:off' ? <Spinner /> : <IconClose size={14} />}{t('deselectAll')}
+          </button>
           {refreshButton}
           <div className="nw-models__status">
             <div>{models.length > 0 ? t('modelsCount', { count: models.length }) : t('modelsNeverFetched')}

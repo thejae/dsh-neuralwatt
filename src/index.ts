@@ -9,7 +9,7 @@ import {
   DISPLAY_NAME, PAGE_PANEL_ID, PLUGIN_PACKAGE, PROVIDER_ID, SETTINGS_NAMESPACE, type AccountView, type AnalyticsRange,
   type ApiResult, type AppState,
 } from './shared/types.ts'
-import { SettingsError, pickerSettingsKey, validateSettingsPatch } from './shared/settings.ts'
+import { applyModelVisibility, SettingsError, pickerSettingsKey, validateSettingsPatch } from './shared/settings.ts'
 import { errorMessage, HttpTransport } from './host/http.ts'
 import { planLegacyMigration } from './host/migrate.ts'
 import { AccountError, AccountService } from './host/accounts.ts'
@@ -381,13 +381,24 @@ export function apply(ctx: Context, raw?: unknown): void {
           const id = typeof body.id === 'string' ? body.id : ''
           if (!id) throw new HttpError('Model id is required', 400, 'INVALID_MODEL')
           if (typeof body.enabled !== 'boolean') throw new HttpError('Enabled must be a boolean', 400, 'INVALID_ENABLED')
-          const config = current()
-          const known = new Set(config.knownModelIds)
-          known.add(id)
-          await writeConfig({ modelVisibility: { ...config.modelVisibility, [id]: body.enabled }, knownModelIds: [...known] })
+          await writeConfig(applyModelVisibility(current(), [id], body.enabled))
           sync()
           refreshPickers()
           return { id, enabled: body.enabled }
+        }
+        if (action === 'set-enabled-many') {
+          if (!writable()) throw new HttpError('Settings are read-only in this profile', 409, 'READ_ONLY')
+          if (typeof body.enabled !== 'boolean') throw new HttpError('Enabled must be a boolean', 400, 'INVALID_ENABLED')
+          if (!Array.isArray(body.ids) || body.ids.length > 2000 || body.ids.some(id => typeof id !== 'string' || id.length === 0 || id.length > 200)) {
+            throw new HttpError('Model ids must be a list of strings', 400, 'INVALID_MODELS')
+          }
+          const ids = body.ids as string[]
+          if (ids.length > 0) {
+            await writeConfig(applyModelVisibility(current(), ids, body.enabled))
+            sync()
+            refreshPickers()
+          }
+          return { count: ids.length, enabled: body.enabled }
         }
         if (action === 'set-auto-enable') {
           if (!writable()) throw new HttpError('Settings are read-only in this profile', 409, 'READ_ONLY')
