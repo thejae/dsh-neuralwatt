@@ -49,6 +49,13 @@
 
 ### Install
 
+#### Option 1 · CLI
+
+```
+dsh plugin --profile web add dsh-neuralwatt@latest
+```
+
+#### Option 2 · Self build
 1. **Build** the bundle from this checkout (`lib/` is generated):
    ```sh
    npm install
@@ -56,10 +63,12 @@
    ```
 2. **Add it to DSH:** in Desktop or Web open **Plugins → Add plugin → Local
    path**, enter the absolute path to this folder and enable the bundle.
-3. **Add your account:** open **Settings → Neuralwatt → Overview → Add
+
+### After installation is completed
+- **Add your account:** open **Settings → Neuralwatt → Overview → Add
    account**, give it a name (for example `Main Account`) and paste your API
    key.
-4. **Pick a model:** choose any **Neuralwatt** model in the composer. With the
+- **Pick a model:** choose any **Neuralwatt** model in the composer. With the
    default *Auto* setting the usage pill appears beside the composer only for
    Neuralwatt models.
 
@@ -122,4 +131,4 @@ Regenerate the screenshot gallery with `npm run screenshots`.
 
 The plugin layout is inspired by
 [Duskriver/dsh-opencode-go](https://github.com/Duskriver/dsh-opencode-go).
-Neuralwatt and its visual identity belong to Neuralwatt.
+Neuralwatt and its visual identity belong to Neuralwatt. This project authorizes [DSH Plugin](https://dsh-plugin.org/) to list this repository and display its plugin information.
