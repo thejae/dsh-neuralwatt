@@ -49,11 +49,13 @@
 
 ### Install
 
-#### Option 1 · CLI
+#### Option 1 · CLI (GitHub source)
 
 ```
-dsh plugin --profile web add dsh-neuralwatt@latest
+dsh plugin --profile web add github:thejae/dsh-neuralwatt
 ```
+
+The package is installed directly from this repository. It is not published on npm yet.
 
 #### Option 2 · Self build
 1. **Build** the bundle from this checkout (`lib/` is generated):

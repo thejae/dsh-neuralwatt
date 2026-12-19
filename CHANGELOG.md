@@ -8,6 +8,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `repository`, `homepage` and `bugs` metadata in `package.json` pointing at
+  `thejae/dsh-neuralwatt`.
+- Built `lib/index.js` and `lib/client.js` are now tracked in Git so source
+  installs from GitHub (`dsh plugin --profile web add
+  github:thejae/dsh-neuralwatt`) include the `apply(ctx)` entry module and the
+  client bundle.
+
+### Fixed
+
+- README CLI install command now uses the working GitHub source spec
+  `github:thejae/dsh-neuralwatt` instead of the not-yet-published npm package
+  name `dsh-neuralwatt@latest`.
+
+### Added
+
 - `package.json#dshWorkshop` (`omdsh-workshop-package/v1`) declaring the
   Profile Bundle integration, permissions, tested DSH version and
   `neuralwatt-chat-provider` capability for DSH Hub Workshop intake review.
