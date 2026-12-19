@@ -39,7 +39,7 @@ if (hasClient) {
     target: 'es2022',
     jsx: 'automatic',
     external: clientExternals,
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: { 'process.env.NODE_ENV': '"production"', __NW_VERSION__: JSON.stringify(pkg.version) },
     metafile: true,
     banner: {
       js: `window.__ModuleLoader__.load({ id: ${JSON.stringify(pkg.name)}, factory: (require) => { var module = { exports: {} }; var exports = module.exports;`,

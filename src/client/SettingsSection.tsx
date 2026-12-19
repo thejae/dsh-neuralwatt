@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { errorText, type NeuralwattClient } from './client.ts'
+import { errorText, UI_VERSION, type NeuralwattClient } from './client.ts'
 import { IconChat, IconDashboard, IconSliders, IconSpark } from './icons.tsx'
 import type { TranslateFn } from './helpers.ts'
 import { Alert, Spinner, TabBar, useClient, useScheme } from './ui.tsx'
@@ -55,6 +55,10 @@ export function SettingsSection(props: SettingsSectionInjected) {
     { id: 'advanced', label: t('tabAdvanced'), icon: <IconSliders size={14} /> },
   ]
   const tabProps: SettingsTabProps = { client, t, state, writable: state.writable }
+  // The client bundle hot-reloads on disk changes while the Host module
+  // normally keeps running until DSH restarts. Surface that mismatch instead
+  // of letting newer settings fail with "Unknown or read-only setting".
+  const hostOutdated = UI_VERSION !== 'dev' && state.version !== UI_VERSION
 
   return (
     <div className="nw-root" data-nw-scheme={scheme} data-nw-theme={state.config.theme}>
@@ -83,6 +87,7 @@ export function SettingsSection(props: SettingsSectionInjected) {
         />
 
         {!state.writable ? <Alert tone="info">{t('readOnly')}</Alert> : null}
+        {hostOutdated ? <Alert tone="warn">{t('hostOutdated', { host: state.version, ui: UI_VERSION })}</Alert> : null}
         {snapshot.error && state ? <Alert tone="warn">{t('settingsLoadError', { error: snapshot.error })}</Alert> : null}
 
         <div

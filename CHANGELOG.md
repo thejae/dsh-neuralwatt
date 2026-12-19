@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-19
+
+### Added
+
+- **Host/UI version banner.** Settings > Neuralwatt now compares the version
+  baked into the browser bundle with the version reported by the running Host.
+  When they differ (the client hot-reloaded but the Host was not restarted) a
+  warning explains how to load the new Host instead of leaving "Unknown or
+  read-only setting" errors unexplained.
+
+### Changed
+
+- The client build now bakes its package version (`__NW_VERSION__`) into the
+  bundle for this comparison.
+
 ## [0.2.1] - 2026-12-19
 
 ### Changed

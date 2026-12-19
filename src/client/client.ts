@@ -2,6 +2,11 @@ import {
   API_PREFIX, type AnalyticsRange, type AnalyticsReport, type ApiResult, type AppState, type SettingsPatch,
 } from '../shared/types.ts'
 
+declare const __NW_VERSION__: string | undefined
+
+/** Version baked into this browser bundle at build time ('dev' under Vitest). */
+export const UI_VERSION: string = typeof __NW_VERSION__ === 'string' ? __NW_VERSION__ : 'dev'
+
 export type Scheme = 'light' | 'dark'
 export interface SchemeSource {
   getSnapshot(): Scheme

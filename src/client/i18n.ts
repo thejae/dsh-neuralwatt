@@ -29,6 +29,7 @@ export const en = {
   statusOff: 'Provider off',
   routeErrorTitle: 'Provider route not registered',
   settingsLoadError: 'Could not load Neuralwatt state: {error}',
+  hostOutdated: 'The Neuralwatt Host is running v{host} while this interface is v{ui}. The browser interface reloads automatically, but the Host only changes when DSH restarts. Quit DSH Desktop completely (including the tray icon) and open it again; until then, settings that need newer Host code — such as the interface theme — may be refused as unknown or read-only.',
 
   providerSection: 'Provider',
   enableTitle: 'Enable Neuralwatt',
@@ -267,6 +268,7 @@ export const zh: Record<TranslateKey, string> = {
   statusOff: '提供商已关闭',
   routeErrorTitle: '提供商路由未注册',
   settingsLoadError: '无法加载 Neuralwatt 状态：{error}',
+  hostOutdated: 'Neuralwatt 宿主仍在运行 v{host}，而当前界面为 v{ui}。浏览器界面会自动重载，但宿主只会在 DSH 重启后更新。请彻底退出 DSH Desktop（包括托盘图标）后重新打开；在此之前，依赖新版宿主代码的设置（例如界面主题）可能会被当作未知或只读设置而拒绝。',
 
   providerSection: '提供商',
   enableTitle: '启用 Neuralwatt',

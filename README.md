@@ -255,6 +255,18 @@ dark host themes are supported; all styling is scoped under `.nw-` classes and
 injected by the client bundle, and no DSH client module is imported at runtime
 apart from React.
 
+## Troubleshooting
+
+### "Unknown or read-only setting: theme" (or another new setting)
+
+The browser half of a linked plugin hot-reloads when its files change, but the
+Host half only reloads when DSH restarts. If the updated interface saves a
+setting that the still-running older Host does not know, the Host refuses it
+with this message. **Quit DSH Desktop completely (including the tray icon) and
+open it again**; closing the window alone may keep the Host process alive.
+Settings > Neuralwatt now shows a warning banner with both versions whenever
+the UI and Host differ.
+
 ## Development
 
 ```sh
@@ -274,7 +286,7 @@ account failover, transport fallback, retry policy, the account pool, legacy
 `llm-pi-ai` migration planning and a server-render smoke pass of every UI
 surface.
 
-## Verification status (v0.2.1)
+## Verification status (v0.2.2)
 
 Verified on DSH `0.3.0-rc.4` (Windows, Desktop runtime via the bundled `dsh`
 CLI in isolated scratch profiles):
