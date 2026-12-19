@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **README rewritten** in a compact GitHub Flavored Markdown layout: centered
+  badge header, hero screenshot, short feature highlights, quick start and a
+  documentation index. Long-form material moved into focused guides under
+  `docs/`: [configuration](docs/configuration.md),
+  [screenshots](docs/screenshots.md), [architecture](docs/architecture.md)
+  (with a Mermaid diagram), [troubleshooting](docs/troubleshooting.md) and
+  [development](docs/development.md).
+
 ## [0.2.8] - 2026-12-19
 
 ### Added

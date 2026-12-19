@@ -72,7 +72,11 @@ if (/\bscope\.theme\b/.test(clientEntry)) {
 if (/\bscope\.layout\b/.test(clientEntry) && !/inject\(\[['"]layout['"]\]/.test(clientEntry)) fail('src/client/index.tsx reads layout without ctx.inject')
 
 // Guard UTF-8 copy against accidental double-encoding by editors or shells.
-for (const file of ['README.md', 'CHANGELOG.md', 'docs/DETAIL.md', 'src/client/i18n.ts', 'locale/en.json', 'locale/zh.json']) {
+for (const file of [
+  'README.md', 'CHANGELOG.md', 'docs/DETAIL.md', 'docs/configuration.md', 'docs/architecture.md',
+  'docs/troubleshooting.md', 'docs/development.md', 'docs/screenshots.md', 'src/client/i18n.ts',
+  'locale/en.json', 'locale/zh.json',
+]) {
   const text = await readFile(file, 'utf8')
   if (/â€|â†|â”|Â·|\uFFFD/.test(text)) fail(`${file}: contains mojibake or replacement characters`)
 }
