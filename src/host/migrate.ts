@@ -25,7 +25,7 @@ export function planLegacyMigration(legacy: unknown, config: NeuralwattConfig): 
   const plan: LegacyMigrationPlan = {}
   const ref = typeof raw.apiKeyEnv === 'string' ? raw.apiKeyEnv.trim() : ''
   if (config.accounts.length === 0 && ACCOUNT_REF_PATTERN.test(ref)) {
-    plan.account = { id: migratedAccountId(ref), name: 'Neuralwatt', apiKeyEnv: ref, enabled: true }
+    plan.account = { id: migratedAccountId(ref), name: 'Main Account', apiKeyEnv: ref, enabled: true }
   }
   if (typeof raw.baseURL === 'string' && raw.baseURL.trim().length > 0 && config.baseURL === DEFAULT_BASE_URL) {
     try {

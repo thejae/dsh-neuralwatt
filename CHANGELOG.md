@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-19
+
+### Changed
+
+- Default account labelling now uses **Main Account** instead of a personal
+  name: the add-account placeholder, the Appearance pill preview, the detail
+  documentation example, and the account created when a legacy `llm-pi-ai`
+  Neuralwatt provider is migrated.
+
 ## [0.1.1] - 2026-12-19
 
 ### Fixed

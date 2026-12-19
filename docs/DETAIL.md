@@ -31,7 +31,7 @@ while you chat.
 ## Getting started
 
 1. Open **Settings → Neuralwatt → Overview**.
-2. Choose **Add account**, enter a name (for example `Main James`) and paste a
+2. Choose **Add account**, enter a name (for example `Main Account`) and paste a
    Neuralwatt API key. The key is verified against `GET /v1/quota` before it is
    stored in the DSH credential store under `DSH_NEURALWATT_ACCOUNT_<id>`.
 3. Optional: in the **Models** tab, turn off **Automatically enable new

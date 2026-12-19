@@ -87,7 +87,7 @@ describe('NeuralwattAdapter', () => {
     expect(body.reasoning_effort).toBe('high')
     expect(records).toHaveLength(1)
     const rec = records[0]!
-    expect(rec).toMatchObject({ accountId: 'acc1', accountName: 'Main James', model: 'deepseek-v4.1-flash', inputTokens: 60, outputTokens: 20, cachedTokens: 40, energyKwh: 0.00000347, energyJoules: 12.5, finishReason: 'stop' })
+    expect(rec).toMatchObject({ accountId: 'acc1', accountName: 'Main Account', model: 'deepseek-v4.1-flash', inputTokens: 60, outputTokens: 20, cachedTokens: 40, energyKwh: 0.00000347, energyJoules: 12.5, finishReason: 'stop' })
     expect(rec.costUsd).toBeCloseTo((60 * 0.15 + 40 * 0.015 + 20 * 0.6) / 1_000_000)
     expect(rec.durationMs).toBeGreaterThanOrEqual(0)
     expect(accounts.bindSession).toHaveBeenCalledWith('session-1', 'acc1')

@@ -4,7 +4,7 @@ import { DEFAULT_CONFIG } from '../../src/shared/types.ts'
 export function makeConfig(patch: Partial<NeuralwattConfig> = {}): NeuralwattConfig {
   return {
     ...DEFAULT_CONFIG,
-    accounts: [{ id: 'acc1', name: 'Main James', apiKeyEnv: 'DSH_NEURALWATT_ACCOUNT_ACC1', enabled: true }],
+    accounts: [{ id: 'acc1', name: 'Main Account', apiKeyEnv: 'DSH_NEURALWATT_ACCOUNT_ACC1', enabled: true }],
     knownModelIds: ['deepseek-v4.1-flash', 'glm-5.3-flex', 'qwen3.8-max'],
     modelVisibility: {},
     ...patch,

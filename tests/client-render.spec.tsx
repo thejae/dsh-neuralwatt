@@ -19,8 +19,8 @@ const t = (key: string, params?: Record<string, string | number>) => params ? `$
 function makeState(patch: Partial<NeuralwattConfig> = {}): AppState {
   const now = Date.now()
   const records: UsageRecord[] = [
-    { at: now - 60_000, accountId: 'acc1', accountName: 'Main James', model: 'deepseek-v4.1-flash', inputTokens: 40_000, outputTokens: 2_000, cachedTokens: 60_000, costUsd: 0.0132, energyKwh: 0.0005, durationMs: 4200 },
-    { at: now - 2 * 86_400_000, accountId: 'acc1', accountName: 'Main James', model: 'deepseek-v4.1-flash', inputTokens: 10_000, outputTokens: 500, cachedTokens: 5_000, costUsd: 0.002, energyKwh: 0.0001, durationMs: 2500 },
+    { at: now - 60_000, accountId: 'acc1', accountName: 'Main Account', model: 'deepseek-v4.1-flash', inputTokens: 40_000, outputTokens: 2_000, cachedTokens: 60_000, costUsd: 0.0132, energyKwh: 0.0005, durationMs: 4200 },
+    { at: now - 2 * 86_400_000, accountId: 'acc1', accountName: 'Main Account', model: 'deepseek-v4.1-flash', inputTokens: 10_000, outputTokens: 500, cachedTokens: 5_000, costUsd: 0.002, energyKwh: 0.0001, durationMs: 2500 },
   ]
   const analytics = buildAnalytics(records, { range: '30d', now })
   const quota = { ...sampleQuota, fetchedAt: now }
@@ -28,14 +28,14 @@ function makeState(patch: Partial<NeuralwattConfig> = {}): AppState {
     version: '0.1.0', writable: true,
     config: makeConfig({
       accounts: [
-        { id: 'acc1', name: 'Main James', apiKeyEnv: 'DSH_NEURALWATT_ACCOUNT_ACC1', enabled: true },
+        { id: 'acc1', name: 'Main Account', apiKeyEnv: 'DSH_NEURALWATT_ACCOUNT_ACC1', enabled: true },
         { id: 'acc2', name: 'Backup', apiKeyEnv: 'DSH_NEURALWATT_ACCOUNT_ACC2', enabled: false },
       ],
       knownModelIds: [sampleModel.id, 'glm-5.3-flex'], modelVisibility: { 'glm-5.3-flex': false }, ...patch,
     }),
     accounts: [
       {
-        id: 'acc1', name: 'Main James', ref: 'DSH_NEURALWATT_ACCOUNT_ACC1', enabled: true, configured: true, masked: 'sk-…3456',
+        id: 'acc1', name: 'Main Account', ref: 'DSH_NEURALWATT_ACCOUNT_ACC1', enabled: true, configured: true, masked: 'sk-…3456',
         quota, quotaSummary: summarizeQuota(quota), quotaFetchedAt: now, lastUsedAt: now,
       },
       {
@@ -82,7 +82,7 @@ describe('client components render server-side without crashing', () => {
     for (const label of ['tabOverview', 'tabModels', 'tabAppearance', 'tabAdvanced', 'enableTitle', 'poolSection', 'addAccount']) {
       expect(html).toContain(label)
     }
-    expect(html).toContain('Main James')
+    expect(html).toContain('Main Account')
     expect(html).toContain('sk-…3456')
     expect(html).toContain('data-nw-scheme="dark"')
     expect(html).toContain('nw-switch')
@@ -93,7 +93,7 @@ describe('client components render server-side without crashing', () => {
     const client = fakeClient(state)
     const props = { client, t, state, writable: true }
     const overview = renderToStaticMarkup(<OverviewTab {...props} />)
-    expect(overview).toContain('Main James')
+    expect(overview).toContain('Main Account')
     expect(overview).toContain('sk-…3456')
     expect(overview).toContain('Period allowance')
 
@@ -134,7 +134,7 @@ describe('client components render server-side without crashing', () => {
     const directory = { subscribe: () => () => {}, getSnapshot: () => ({ current: { provider: 'neuralwatt', model: 'deepseek-v4.1-flash' }, pending: null, status: 'ready' }) }
     const pill = renderToStaticMarkup(<ComposerUsage client={client} t={t} sessionId="s1" directory={directory} />)
     expect(pill).toContain('nw-pill')
-    expect(pill).toContain('Main James')
+    expect(pill).toContain('Main Account')
     expect(pill).toContain('70%')
     const off = renderToStaticMarkup(<ComposerUsage client={fakeClient(makeState({ usageDisplay: 'off' }))} t={t} sessionId="s1" directory={directory} />)
     expect(off).toBe('')
@@ -147,7 +147,7 @@ describe('client components render server-side without crashing', () => {
     expect(page).toContain('kpiSpend')
     expect(page).toContain('dailyActivity')
     expect(page).toContain('liveAccounts')
-    expect(page).toContain('Main James')
+    expect(page).toContain('Main Account')
   })
 
   it('shows an empty-account state gracefully', () => {

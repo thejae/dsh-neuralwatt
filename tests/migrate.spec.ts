@@ -7,7 +7,7 @@ describe('legacy llm-pi-ai Neuralwatt migration', () => {
     const plan = planLegacyMigration({ apiKeyEnv: 'NEURALWATT_API_KEY', baseURL: 'https://api.neuralwatt.com/v1/', api: 'openai-completions' }, makeConfig({ accounts: [] }))
     expect(plan.account).toEqual({
       id: 'migrated-' + migratedAccountId('NEURALWATT_API_KEY').slice('migrated-'.length),
-      name: 'Neuralwatt', apiKeyEnv: 'NEURALWATT_API_KEY', enabled: true,
+      name: 'Main Account', apiKeyEnv: 'NEURALWATT_API_KEY', enabled: true,
     })
     expect(plan.account?.id).toMatch(/^migrated-[a-f0-9]{8}$/)
     expect(migratedAccountId('NEURALWATT_API_KEY')).toBe(migratedAccountId('NEURALWATT_API_KEY'))
