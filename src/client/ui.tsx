@@ -15,7 +15,7 @@ export function useClient(client: NeuralwattClient) {
 
 export function useScheme(client: NeuralwattClient): Scheme {
   const source = client.scheme
-  return useSyncExternalStore(source.subscribe, source.getSnapshot, () => 'light')
+  return useSyncExternalStore(source.subscribe, source.getSnapshot, source.getSnapshot)
 }
 
 export interface DirectorySelection { provider?: string; model?: string }

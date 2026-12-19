@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { PROVIDER_ID, type AccountView, type AppState } from '../shared/types.ts'
 import { clampPercent, cx, formatClock, formatPercent, formatReset, TONE_LABEL } from '../shared/format.ts'
 import { errorText, type NeuralwattClient } from './client.ts'
-import { NeuralwattMark, IconRefresh, IconDashboard, IconChevronRight } from './icons.tsx'
+import { NeuralwattMark, IconRefresh, IconChevronRight } from './icons.tsx'
 import { enabledAccounts, pickBestAccount, resolveSessionAccount, selectedProviderId, type TranslateFn } from './helpers.ts'
 import { LevelBar, MetricRows, Popover, Spinner, useClient, useDirectorySelection, useNow, useScheme, type DirectoryStore } from './ui.tsx'
 

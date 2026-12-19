@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-19
+
 ### Added
 
 - Neuralwatt model provider (`neuralwatt`) for DeepSeek Harness: live model
@@ -14,9 +16,10 @@ All notable changes to this project are documented here. The format follows
   the experimental WebSocket transport.
 - Account pool with per-account credential storage, live quota snapshots from
   `GET /v1/quota`, automatic routing by remaining headroom, failover on
-  auth/rate/quota errors before output, session affinity and session pins.
+  auth/rate/quota errors before output, session affinity and per-chat pins.
 - Local usage ledger and analytics engine: daily buckets, totals, cache-hit
-  rate, energy, estimated cost, model and account breakdowns.
+  rate, energy, estimated list-price cost, model and account breakdowns and
+  recent requests.
 - Host JSON API under `/api/neuralwatt/*` for state, analytics, settings,
   accounts, models and quota refresh.
 - Shared settings validation for gateway URL, transport, proxy, cache,
@@ -35,7 +38,16 @@ All notable changes to this project are documented here. The format follows
   Appearance (input-bar visibility, sidebar toggle) and Advanced (connection,
   cache/timeouts, retries) tabs, styled with Neuralwatt's warm-paper, ink and
   terracotta palette in light and dark host themes.
+- Documentation: project README, plugin detail document (`docs/DETAIL.md`),
+  English and Chinese bundle metadata, original SVG icon, MIT license.
+- Tests for quota/catalogue normalization, visibility reconciliation, cost
+  estimation, analytics, settings validation, chat conversion, SSE decoding,
+  adapter streaming/failover/transport fallback, retry policy, the account pool
+  and server-render smoke coverage of the UI components.
 
 ### Fixed
 
-- Nothing yet.
+- Clearing a pinned account from **Automatic** now also drops the old session
+  affinity so the chat re-ranks the pool by remaining headroom.
+- Disabling or removing an account now clears pins and affinity for every chat
+  that used it, instead of leaving stale routes behind.

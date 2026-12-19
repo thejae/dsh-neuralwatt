@@ -56,7 +56,8 @@
     "compile": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "verify": "npm run build && npm run typecheck && npm run test"
+    "check": "node scripts/check.mjs",
+    "verify": "npm run build && npm run typecheck && npm run test && npm run check"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "^4.2.1",

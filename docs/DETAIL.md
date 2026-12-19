@@ -1,0 +1,91 @@
+# Neuralwatt for DeepSeek Harness
+
+Adds Neuralwatt as a first-class model provider and tracks energy-based quota
+while you chat.
+
+## What you get
+
+- **Model provider** — select **Neuralwatt** models in the composer. Models,
+  pricing, context window, input/output modalities, reasoning efforts and
+  capabilities come from Neuralwatt's `GET /v1/models` catalog.
+- **Quota-aware account pool** — add up to 20 API keys. Each new chat starts
+  on the enabled account with the most remaining capacity; requests fail over
+  to the next account on authentication, quota, rate-limit and transport
+  errors before any output is emitted. Existing chats keep their account.
+- **Composer usage pill** — a pill-shaped level-fill bar beside the composer.
+  Click it for live quota bars, reset times and a per-chat account pin. With
+  **Auto** visibility it only appears while the selected model is a Neuralwatt
+  model.
+- **Sidebar usage card** — **Quota** shows period allowance, daily free energy,
+  credits and key allowance as fill bars; **Trend** shows 7- or 30-day token,
+  request and estimated-spend totals with a daily bar chart.
+- **Usage dashboard page** — open it from the sidebar panel list or the
+  *Usage dashboard* link. Filter by account and range, switch the daily chart
+  between tokens, cost, energy and requests, and review usage by model, live
+  account quotas and recent requests.
+- **Settings → Neuralwatt** — four tabs: Overview (provider and account pool),
+  Models (auto-enable toggle, refresh, search, per-model toggles and details),
+  Appearance (input-bar visibility, sidebar toggle) and Advanced (gateway URL,
+  transport, proxy, cache, timeouts and retries).
+
+## Getting started
+
+1. Open **Settings → Neuralwatt → Overview**.
+2. Choose **Add account**, enter a name (for example `Main James`) and paste a
+   Neuralwatt API key. The key is verified against `GET /v1/quota` before it is
+   stored in the DSH credential store under `DSH_NEURALWATT_ACCOUNT_<id>`.
+3. Optional: in the **Models** tab, turn off **Automatically enable new
+   models**, refresh the catalog and enable only the models you want.
+4. Pick a **Neuralwatt** model in the composer and start chatting.
+
+If your profile already declares a Neuralwatt route through
+`@deepseek-ai/dsh-llm-pi-ai`, remove that `neuralwatt` block first so the
+plugin can register the `neuralwatt` provider route. A duplicate route is
+reported on the Overview tab and logged.
+
+## How quota is interpreted
+
+Neuralwatt bills by energy: consumed energy in kWh is charged against an
+included allowance (subscription period and/or daily free energy), credits, or
+a per-key allowance. Quota bars therefore show **used percentages** for:
+
+| Resource | Source | Meaning |
+| --- | --- | --- |
+| Period allowance | `subscription.kwh_used / kwh_included` | Charged energy used this billing period |
+| Daily free energy | `daily_free_energy.kwh_used / kwh_included` | Today's free-energy promo usage |
+| Credits | `balance.credits_used_usd / total_credits_usd` | Pay-as-you-go credit balance |
+| Key allowance | `key.allowance.spent_usd / limit_usd` | Optional per-key spending cap |
+
+The pill shows the primary resource in that order (period, daily, credits,
+key). Tone thresholds: under 60% normal, 60–79% elevated, 80–99% near limit,
+100% reached. Account ranking uses a headroom estimate from the same snapshot.
+Quota is refreshed at most every 30 seconds per account and after each request.
+
+## Limitations
+
+- **WebSocket transport** — Neuralwatt's public gateway documents HTTP SSE for
+  chat completions. Choosing **WebSocket** (the default, matching the requested
+  provider settings) tries an upgrade of the chat-completions endpoint once,
+  then transparently falls back to HTTP SSE and remembers that the gateway does
+  not accept WebSocket for five minutes. Use **HTTP (SSE)** to skip the probe.
+- **Estimated spend** — the dashboard's cost is estimated from the catalog's
+  listed token prices; energy comes from the `energy` block returned by
+  Neuralwatt. Authoritative charges and invoices are on your Neuralwatt
+  dashboard.
+- **Local analytics** — usage history begins with requests routed through this
+  plugin after installation. Earlier requests made through other clients are
+  not imported.
+- **Account switching** happens only before the first streamed chunk. If a
+  failure occurs after output has started, the request fails instead of being
+  replayed on another account, so a partial answer is never billed twice.
+- A per-key spending allowance does not block the plugin from selecting an
+  account; the gateway's rejection then fails over to the next account.
+
+## Data and privacy
+
+- API keys live in the DSH credential store, never in plugin config, and are
+  never sent back to the browser. The UI only shows a masked prefix/suffix.
+- Catalog and usage caches are stored under
+  `$DSH_HOME/cache/dsh-neuralwatt/` (`catalog.json`, `usage.json`).
+- Prompts and completions are forwarded only to your configured Neuralwatt
+  gateway; the plugin's own API serves metadata, quota and usage aggregates.
