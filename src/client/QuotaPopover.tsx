@@ -1,6 +1,6 @@
 import type { AccountView } from '../shared/types.ts'
-import { formatClock, formatPercent, TONE_LABEL } from '../shared/format.ts'
-import { NeuralwattMark, IconRefresh, IconChevronRight } from './icons.tsx'
+import { formatClock, formatPercent, formatTokPerSec, TONE_LABEL } from '../shared/format.ts'
+import { NeuralwattMark, IconRefresh } from './icons.tsx'
 import { enabledAccounts, pickBestAccount, shouldShowAccountSwitcher, type TranslateFn } from './helpers.ts'
 import { LevelBar, MetricRows, Spinner } from './ui.tsx'
 
@@ -14,6 +14,8 @@ export interface QuotaPopoverBodyProps {
   refreshing: boolean
   t: TranslateFn
   now: number
+  /** Average output-token rate across the current analytics window; null when untimed. */
+  avgTokensPerSecond: number | null
   onPin: (accountId: string | null) => void
   onRefresh: () => void
   onOpenDashboard: () => void
@@ -22,7 +24,8 @@ export interface QuotaPopoverBodyProps {
 /**
  * Content of the composer quota popover: account summary, quota fill bars,
  * an optional per-chat account switcher (only with more than one saved
- * account) and a footer with the last-updated time and dashboard link.
+ * account) and a footer with the last-updated time and average tok/s. The
+ * Credits row opens the usage dashboard, matching the sidebar card.
  */
 export function QuotaPopoverBody(props: QuotaPopoverBodyProps) {
   const { account, accounts, pinned, busyId, pinError, refreshing, t, now } = props
@@ -48,7 +51,12 @@ export function QuotaPopoverBody(props: QuotaPopoverBodyProps) {
 
       {account.quotaError ? <div className="nw-alert nw-alert--error" role="alert">{t('quotaError')}: {account.quotaError}</div> : null}
       {summary && summary.metrics.length > 0
-        ? <MetricRows metrics={summary.metrics} t={t} now={now} />
+        ? (
+          <MetricRows
+            metrics={summary.metrics} t={t} now={now}
+            clickableKeys={['credits']} onMetricClick={() => { props.onOpenDashboard() }}
+          />
+        )
         : <p className="nw-muted nw-small" style={{ margin: '4px 0 8px' }}>{t('noQuota')}</p>}
 
       {showSwitcher ? (
@@ -95,9 +103,9 @@ export function QuotaPopoverBody(props: QuotaPopoverBodyProps) {
         <span className="nw-updated">
           {account.quotaFetchedAt ? t('updated', { time: formatClock(account.quotaFetchedAt, 'en') }) : t('liveQuota')}
         </span>
-        <button type="button" className="nw-link" onClick={props.onOpenDashboard}>
-          {t('usageDashboard')}<IconChevronRight size={13} />
-        </button>
+        <span className="nw-foot-rate" title={t('tokPerSecHint')}>
+          {t('avgShort')} <b className="nw-num">{formatTokPerSec(props.avgTokensPerSecond)}</b>
+        </span>
       </div>
     </>
   )

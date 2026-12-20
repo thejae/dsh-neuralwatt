@@ -298,6 +298,12 @@ export interface AnalyticsBucket {
   totalTokens: number
   costUsd: number
   energyKwh: number
+  /** Mean output-token rate across timed requests, or null when none were timed. */
+  avgTokensPerSecond: number | null
+  /** Highest single-request output-token rate in this day, or null. */
+  peakTokensPerSecond: number | null
+  /** Lowest single-request output-token rate in this day, or null. */
+  lowTokensPerSecond: number | null
 }
 
 export interface AnalyticsTotals {
@@ -311,6 +317,12 @@ export interface AnalyticsTotals {
   cacheHitRate: number
   avgCostPerRequest: number
   avgTokensPerRequest: number
+  /** Mean output-token rate across timed requests, or null when none were timed. */
+  avgTokensPerSecond: number | null
+  /** Highest single-request output-token rate, or null when none were timed. */
+  peakTokensPerSecond: number | null
+  /** Lowest single-request output-token rate, or null when none were timed. */
+  lowTokensPerSecond: number | null
 }
 
 export interface ModelBreakdownRow {

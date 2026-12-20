@@ -44,6 +44,22 @@ export function formatPercent(value: number | null | undefined): string {
   return (Math.round(value * 10) / 10).toFixed(value % 1 === 0 ? 0 : 1) + '%'
 }
 
+/** Compact numeric throughput, without the unit; null/invalid becomes an em dash. */
+export function formatTokPerSecNumber(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '—'
+  const rate = Math.max(0, value)
+  if (rate >= 1_000_000) return (rate / 1_000_000).toFixed(1) + 'M'
+  if (rate >= 1000) return (rate / 1000).toFixed(rate >= 10_000 ? 0 : 1) + 'K'
+  if (rate >= 100) return Math.round(rate).toLocaleString('en-US')
+  return (Math.round(rate * 10) / 10).toLocaleString('en-US', { maximumFractionDigits: 1 })
+}
+
+/** Output-token throughput with its unit, e.g. "476 tok/s"; "—" when unavailable. */
+export function formatTokPerSec(value: number | null | undefined): string {
+  const text = formatTokPerSecNumber(value)
+  return text === '—' ? text : `${text} tok/s`
+}
+
 export function formatDuration(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return '—'
   if (ms < 1000) return Math.round(ms) + ' ms'

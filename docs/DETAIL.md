@@ -13,21 +13,25 @@ while you chat.
   to the next account on authentication, quota, rate-limit and transport
   errors before any output is emitted. Existing chats keep their account.
 - **Composer usage pill** — a pill-shaped level-fill bar beside the composer.
-  Click it for live quota bars, reset times and the last-updated time in the
-  popover footer. When more than one account is saved, the popover also offers
-  a per-chat account pin ("Account for this chat"); with a single saved account
-  that section is hidden. With **Auto** visibility the pill only appears while
-  the selected model is a Neuralwatt model.
+  Click it for live quota bars, reset times and a footer with the last-updated
+  time and average tok/s. The **Credits** fill row opens the usage dashboard.
+  When more than one account is saved, the popover also offers a per-chat
+  account pin ("Account for this chat"); with a single saved account that
+  section is hidden. With **Auto** visibility the pill only appears while the
+  selected model is a Neuralwatt model.
 - **Sidebar usage card** — a centered **Quota | Trend** selector. **Quota**
   shows period allowance, daily free energy, credits and key allowance as fill
   bars; clicking the **Credits** bar opens the usage dashboard. **Trend** shows
   7- or 30-day token, request and estimated-spend totals with a daily bar
-  chart. A compact footer shows the last **Updated** time, plus the enabled
-  account count only when more than one account is saved.
+  chart. A compact footer shows the last **Updated** time on the left and
+  average tok/s on the right, plus the enabled account count only when more
+  than one account is saved.
 - **Usage dashboard page** — open it from the sidebar panel list or the
-  *Usage dashboard* link. Filter by account and range, switch the daily chart
-  between tokens, cost, energy and requests, and review usage by model, live
-  account quotas and recent requests.
+  **Credits** row in the sidebar card or composer popover. Filter by account
+  and range, switch the daily chart between tokens, cost, energy, requests and
+  tok/s (peak, average and low per day), and review the average tok/s overview
+  card (with peak/low), usage by model, live account quotas and recent
+  requests with per-request tok/s.
 - **Settings → Neuralwatt** — four tabs: Overview (provider and account pool),
   Models (auto-enable toggle, refresh, search, per-model toggles, **Select
   all** / **Deselect all** bulk buttons and details), Appearance (interface
@@ -36,8 +40,13 @@ while you chat.
 - **Interface themes** — Appearance offers **Neuralwatt** (warm paper, deep ink
   green and terracotta) and **DeepSeek Harness native** (maps every surface to
   the host's own theme colours and surfaces). Both options render a live
-  preview thumbnail of the palette; the choice applies immediately to the pill,
-  popover, sidebar card, settings page and usage dashboard.
+   preview thumbnail of the palette; the choice applies immediately to the pill,
+   popover, sidebar card, settings page and usage dashboard.
+
+Throughput is measured as output tokens divided by end-to-end request
+duration, so a request's rate reflects what was generated per second of wall
+time. Requests recorded without a positive duration are left out of the
+throughput averages, peaks and lows.
 
 ## Getting started
 

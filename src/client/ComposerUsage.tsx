@@ -105,6 +105,7 @@ export function ComposerUsage(props: ComposerUsageInjected) {
             refreshing={refreshing}
             t={t}
             now={now}
+            avgTokensPerSecond={state.analytics.totals.avgTokensPerSecond}
             onPin={(accountId) => { void pin(accountId) }}
             onRefresh={() => { void refresh() }}
             onOpenDashboard={() => { close(); client.openPage() }}

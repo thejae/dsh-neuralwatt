@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   normalizeQuota, parseModelCatalog, reconcileModelVisibility, summarizeQuota, estimateCostUsd, quotaMetrics,
 } from '../src/shared/quota.ts'
-import { buildAnalytics, rangeStart } from '../src/shared/analytics.ts'
+import { buildAnalytics, rangeStart, tokensPerSecond } from '../src/shared/analytics.ts'
 import { validateSettingsPatch, resolveConfig, assertBaseURL, assertProxyURL, applyModelVisibility, SettingsError } from '../src/shared/settings.ts'
-import { formatKwh, formatTokens, formatUsd, formatReset, formatPercent } from '../src/shared/format.ts'
+import { formatKwh, formatPercent, formatReset, formatTokPerSec, formatTokPerSecNumber, formatTokens, formatUsd } from '../src/shared/format.ts'
 import { makeConfig, sampleModel, sampleQuota } from './support/fixtures.ts'
 import type { UsageRecord } from '../src/shared/types.ts'
 
@@ -162,6 +162,47 @@ describe('analytics', () => {
     expect(ninety.buckets).toHaveLength(90)
     expect(ninety.totals.requests).toBe(4)
   })
+
+  it('computes output tok/s peak, average and low per day and overall, ignoring untimed requests', () => {
+    const records: UsageRecord[] = [
+      { at: now - 60_000, accountId: 'a', accountName: 'A', model: 'm', inputTokens: 1000, outputTokens: 500, cachedTokens: 0, durationMs: 2000 },
+      { at: now - 120_000, accountId: 'a', accountName: 'A', model: 'm', inputTokens: 1000, outputTokens: 300, cachedTokens: 0, durationMs: 2000 },
+      { at: now - 180_000, accountId: 'a', accountName: 'A', model: 'm', inputTokens: 1000, outputTokens: 100, cachedTokens: 0, durationMs: 4000 },
+      { at: now - 2 * 86_400_000, accountId: 'b', accountName: 'B', model: 'm', inputTokens: 1000, outputTokens: 200, cachedTokens: 0, durationMs: 1000 },
+      // No duration: excluded from throughput while still counting as a request.
+      { at: now - 30_000, accountId: 'a', accountName: 'A', model: 'm', inputTokens: 1000, outputTokens: 999, cachedTokens: 0 },
+      { at: now - 2_000, accountId: 'a', accountName: 'A', model: 'm', inputTokens: 1000, outputTokens: 999, cachedTokens: 0, durationMs: 0 },
+    ]
+    expect(tokensPerSecond(records[0]!)).toBe(250)
+    expect(tokensPerSecond({ outputTokens: 10, durationMs: 0 })).toBeNull()
+    expect(tokensPerSecond({ outputTokens: 10 })).toBeNull()
+
+    const report = buildAnalytics(records, { range: '7d', now })
+    expect(report.totals.requests).toBe(6)
+    const today = report.buckets.at(-1)!
+    expect(today.requests).toBe(5)
+    expect(today.peakTokensPerSecond).toBe(250)
+    expect(today.lowTokensPerSecond).toBe(25)
+    expect(today.avgTokensPerSecond).toBeCloseTo((250 + 150 + 25) / 3)
+    expect(report.buckets[4]!.peakTokensPerSecond).toBe(200)
+    expect(report.buckets[4]!.avgTokensPerSecond).toBe(200)
+    expect(report.totals.avgTokensPerSecond).toBeCloseTo((250 + 150 + 25 + 200) / 4)
+    expect(report.totals.peakTokensPerSecond).toBe(250)
+    expect(report.totals.lowTokensPerSecond).toBe(25)
+    // Account filtering also narrows throughput stats.
+    const accountB = buildAnalytics(records, { range: '7d', now, accountId: 'b' })
+    expect(accountB.totals.avgTokensPerSecond).toBe(200)
+    expect(accountB.totals.peakTokensPerSecond).toBe(200)
+    expect(accountB.totals.lowTokensPerSecond).toBe(200)
+    // Untimed-only reports expose null rather than a misleading zero.
+    const untimed = buildAnalytics([{ ...records[0]!, durationMs: undefined }], { range: 'today', now })
+    expect(untimed.totals.avgTokensPerSecond).toBeNull()
+    expect(untimed.totals.peakTokensPerSecond).toBeNull()
+    expect(untimed.totals.lowTokensPerSecond).toBeNull()
+    expect(untimed.buckets[0]!.avgTokensPerSecond).toBeNull()
+    expect(untimed.buckets[0]!.peakTokensPerSecond).toBeNull()
+    expect(untimed.buckets[0]!.lowTokensPerSecond).toBeNull()
+  })
 })
 
 describe('settings validation', () => {
@@ -232,6 +273,12 @@ describe('formatters', () => {
     expect(formatKwh(0.000002)).toBe('2.0e-6 kWh')
     expect(formatPercent(96.1)).toBe('96%')
     expect(formatPercent(null)).toBe('—')
+    expect(formatTokPerSecNumber(476.19)).toBe('476')
+    expect(formatTokPerSecNumber(1234)).toBe('1.2K')
+    expect(formatTokPerSecNumber(12345)).toBe('12K')
+    expect(formatTokPerSecNumber(null)).toBe('—')
+    expect(formatTokPerSec(12.34)).toBe('12.3 tok/s')
+    expect(formatTokPerSec(null)).toBe('—')
     expect(formatReset(new Date(Date.now() + 2 * 86_400_000 + 3 * 3_600_000 + 5 * 60_000).toISOString())).toBe('resets in 2d 3h')
   })
 

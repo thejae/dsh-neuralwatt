@@ -276,7 +276,7 @@ function popoverHtml(): string {
   const body = renderToStaticMarkup(
     <QuotaPopoverBody
       account={mainAccount} accounts={[mainAccount, researchAccount]} pinned={false} busyId={null} pinError={null} refreshing={false}
-      t={t} now={Date.now()} onPin={() => {}} onRefresh={() => {}} onOpenDashboard={() => {}}
+      t={t} now={Date.now()} avgTokensPerSecond={report30.totals.avgTokensPerSecond} onPin={() => {}} onRefresh={() => {}} onOpenDashboard={() => {}}
     />,
   )
   const pct = mainAccount.quotaSummary?.primary.usedPercent ?? 0
@@ -313,6 +313,10 @@ export async function renderScreenshots(htmlDir: string): Promise<ScreenshotSpec
     {
       name: 'usage-dashboard',
       body: `<div class="shot-dashboard">${renderToStaticMarkup(<PluginPage client={client} t={t} initialRange="30d" initialMetric="tokens" initialReport={report30} />)}</div>`,
+    },
+    {
+      name: 'usage-dashboard-speed',
+      body: `<div class="shot-dashboard">${renderToStaticMarkup(<PluginPage client={client} t={t} initialRange="30d" initialMetric="speed" initialReport={report30} />)}</div>`,
     },
   ]
   const manifest: ScreenshotSpec[] = []

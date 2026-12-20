@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Token-throughput (`tok/s`) reporting across the plugin. A request's rate is
+  its output tokens divided by its request duration; requests without a
+  positive recorded duration are excluded from throughput statistics.
+  - The sidebar footer and composer quota popover show average tok/s beside
+    the Updated time. The composer popover's Credits row now opens the usage
+    dashboard, replacing the removed footer link.
+  - The usage dashboard adds an **Avg tok/s** overview card after Cache hit
+    rate with a peak/low subcaption, an **Avg tok/s** column in Recent
+    requests, and a **Tok/s** Daily activity metric plotting the highest peak,
+    average and lowest request rates per day.
+
 ## [0.2.9] - 2026-12-19
 
 ### Added

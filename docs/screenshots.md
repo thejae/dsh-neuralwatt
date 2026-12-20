@@ -13,6 +13,13 @@ the composer quota popover.
 
 ![Usage dashboard with sample KPI cards, daily token chart, usage by model, live account quotas and recent requests](../assets/readme/usage-dashboard.png)
 
+With the **Tok/s** daily-activity metric selected, the graph plots the highest
+peak, average and lowest request rate for each day. The overview row ends with
+the **Avg tok/s** card (peak and low in its subcaption), and Recent requests
+includes an **Avg tok/s** column:
+
+![Usage dashboard with the Tok/s daily activity chart showing peak, average and low lines](../assets/readme/usage-dashboard-speed.png)
+
 ## Sidebar and composer
 
 | Sidebar · Quota | Sidebar · Trend |

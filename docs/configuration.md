@@ -57,7 +57,7 @@ Manage the provider and the account pool.
   - **Off** — never show it.
 - **Show sidebar usage card** toggles the Quota / Trend card above Settings.
   The plugin's usage dashboard page stays available from the sidebar panel list
-  and the composer popover.
+  and by clicking the **Credits** row in the sidebar card or composer popover.
 
 ### Advanced
 

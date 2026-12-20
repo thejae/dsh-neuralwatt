@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AnalyticsRange, AnalyticsReport } from '../shared/types.ts'
-import { cx, formatClock, formatPercent, formatTokens, formatUsd } from '../shared/format.ts'
+import { cx, formatClock, formatPercent, formatTokPerSec, formatTokens, formatUsd } from '../shared/format.ts'
 import type { NeuralwattClient } from './client.ts'
 import { NeuralwattMark, IconBars, IconTrendUp, IconRefresh } from './icons.tsx'
 import { enabledAccounts, pickBestAccount, type TranslateFn } from './helpers.ts'
@@ -49,6 +49,7 @@ export function SidebarCard(props: SidebarCardInjected & { wide?: boolean; initi
   const enabled = enabledAccounts(state.accounts)
   const account = pickBestAccount(enabled)
   const summary = account?.quotaSummary ?? null
+  const avgTokPerSec = state.analytics.totals.avgTokensPerSecond
 
   const refresh = async () => {
     setRefreshing(true)
@@ -99,9 +100,14 @@ export function SidebarCard(props: SidebarCardInjected & { wide?: boolean; initi
 
         {account ? (
           <div className="nw-sidebar__foot">
-            <span className="nw-updated">
-              {account.quotaFetchedAt ? t('updated', { time: formatClock(account.quotaFetchedAt, 'en') }) : '—'}
-            </span>
+            <div className="nw-foot-row">
+              <span className="nw-updated">
+                {account.quotaFetchedAt ? t('updated', { time: formatClock(account.quotaFetchedAt, 'en') }) : '—'}
+              </span>
+              <span className="nw-foot-rate" title={t('tokPerSecHint')}>
+                {t('avgShort')} <b className="nw-num">{formatTokPerSec(avgTokPerSec)}</b>
+              </span>
+            </div>
             {state.accounts.length > 1 && enabled.length > 0
               ? <span className="nw-small nw-faint">{t('poolSummary', { enabled: enabled.length, total: state.accounts.length })}</span>
               : null}

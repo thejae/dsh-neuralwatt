@@ -185,6 +185,9 @@ describe('client components render server-side without crashing', () => {
     const foot = two.slice(two.indexOf('nw-sidebar__foot'))
     expect(foot).toContain('updated:')
     expect(foot).toContain('class="nw-updated"')
+    expect(foot).toContain('class="nw-foot-rate"')
+    expect(foot).toContain('avgShort')
+    expect(foot).toContain('338 tok/s')
     expect(foot).toContain('poolSummary')
     // Updated time appears once, after the metric rows, inside the footer.
     expect(two.match(/updated:/g)?.length).toBe(1)
@@ -239,19 +242,26 @@ describe('client components render server-side without crashing', () => {
     const html = renderToStaticMarkup(
       <QuotaPopoverBody
         account={account} accounts={[account]} pinned={false} busyId={null} pinError={null} refreshing={false}
-        t={t} now={Date.now()} onPin={() => {}} onRefresh={() => {}} onOpenDashboard={() => {}}
+        t={t} now={Date.now()} avgTokensPerSecond={state.analytics.totals.avgTokensPerSecond} onPin={() => {}} onRefresh={() => {}} onOpenDashboard={() => {}}
       />,
     )
     expect(html).not.toContain('sessionAccount')
     expect(html).not.toContain('perChatHint')
     expect(html).not.toContain('nw-pop__section')
     expect(html).not.toContain('liveQuota')
-    // The updated time appears once, and inside the footer beside the dashboard link.
+    // The updated time appears once, and inside the footer beside the average tok/s.
     expect(html.match(/updated:/g)?.length).toBe(1)
     const footer = html.slice(html.indexOf('nw-pop__foot'))
     expect(footer).toContain('updated:')
     expect(footer).toContain('class="nw-updated"')
-    expect(footer).toContain('usageDashboard')
+    expect(footer).toContain('class="nw-foot-rate"')
+    expect(footer).toContain('avgShort')
+    expect(footer).toContain('338 tok/s')
+    expect(html).not.toContain('usageDashboard')
+    // The Credits row is the only clickable metric row and opens the dashboard.
+    expect(html.match(/nw-quota-row--clickable/g)?.length).toBe(1)
+    expect(html).toContain('aria-label="Credits — openDashboardAria"')
+    expect(html).toContain('title="openDashboardAria"')
     // A single saved account still shows its quota metrics and status.
     expect(html).toContain('Credits')
     expect(html).toContain('Period allowance')
@@ -265,7 +275,7 @@ describe('client components render server-side without crashing', () => {
     const html = renderToStaticMarkup(
       <QuotaPopoverBody
         account={primary!} accounts={[primary!, { ...backup!, enabled: true }]} pinned busyId={null} pinError={null} refreshing={false}
-        t={t} now={Date.now()} onPin={() => {}} onRefresh={() => {}} onOpenDashboard={() => {}}
+        t={t} now={Date.now()} avgTokensPerSecond={state.analytics.totals.avgTokensPerSecond} onPin={() => {}} onRefresh={() => {}} onOpenDashboard={() => {}}
       />,
     )
     expect(html).toContain('sessionAccount')
@@ -287,12 +297,46 @@ describe('client components render server-side without crashing', () => {
     const html = renderToStaticMarkup(
       <QuotaPopoverBody
         account={account} accounts={[account]} pinned={false} busyId={null} pinError={null} refreshing={false}
-        t={t} now={Date.now()} onPin={() => {}} onRefresh={() => {}} onOpenDashboard={() => {}}
+        t={t} now={Date.now()} avgTokensPerSecond={null} onPin={() => {}} onRefresh={() => {}} onOpenDashboard={() => {}}
       />,
     )
     const footer = html.slice(html.indexOf('nw-pop__foot'))
     expect(footer).toContain('liveQuota')
     expect(footer).not.toContain('updated:')
+    expect(footer).toContain('avgShort')
+    expect(footer).toContain('—')
+  })
+
+  it('shows tok/s in the overview cards, recent requests and the daily activity speed graph', () => {
+    const state = makeState()
+    const client = fakeClient(state)
+    const page = renderToStaticMarkup(
+      <PluginPage client={client} t={t} initialRange="30d" initialReport={state.analytics} />,
+    )
+    // Average tok/s card follows Energy and Cache hit rate, with peak/low in the subcaption.
+    expect(page.indexOf('kpiCache')).toBeGreaterThan(page.indexOf('kpiEnergy'))
+    expect(page.indexOf('kpiTokPerSec')).toBeGreaterThan(page.indexOf('kpiCache'))
+    expect(page).toContain('kpiTokPerSec')
+    expect(page).toContain('kpiPeakLow')
+    expect(page).toContain('338 tok/s')
+    // Recent requests include a per-request tok/s column.
+    expect(page).toContain('columnTokPerSec')
+    expect(page).toContain('476 tok/s')
+    // The Daily activity metric switcher gains a Tok/s view.
+    expect(page).toContain('metricTokPerSec')
+
+    const speed = renderToStaticMarkup(
+      <PluginPage client={client} t={t} initialRange="30d" initialReport={state.analytics} initialMetric="speed" />,
+    )
+    expect(speed).toContain('aria-label="dailyActivity — metricTokPerSec"')
+    expect(speed.match(/nw-legend-swatch--peak/g)?.length).toBe(1)
+    expect(speed.match(/nw-legend-swatch--avg/g)?.length).toBe(1)
+    expect(speed.match(/nw-legend-swatch--low/g)?.length).toBe(1)
+    expect(speed).toContain('speedPeak')
+    expect(speed).toContain('speedAverage')
+    expect(speed).toContain('speedLow')
+    expect(speed).toContain('476 tok/s')
+    expect(speed).toContain('200 tok/s')
   })
 
   it('shows an empty-account state gracefully', () => {

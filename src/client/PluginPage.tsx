@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   ANALYTICS_RANGES, type AccountView, type AnalyticsBucket, type AnalyticsRange, type AnalyticsReport,
 } from '../shared/types.ts'
+import { tokensPerSecond } from '../shared/analytics.ts'
 import {
-  clampPercent, cx, formatDuration, formatKwh, formatPercent, formatTokens, formatUsd,
+  clampPercent, cx, formatDuration, formatKwh, formatPercent, formatTokPerSec, formatTokPerSecNumber, formatTokens, formatUsd,
 } from '../shared/format.ts'
 import { errorText, type NeuralwattClient } from './client.ts'
 import { NeuralwattMark, IconRefresh } from './icons.tsx'
@@ -19,7 +20,7 @@ export interface PluginPageInjected {
   initialReport?: AnalyticsReport
 }
 
-type Metric = 'tokens' | 'cost' | 'energy' | 'requests'
+type Metric = 'tokens' | 'cost' | 'energy' | 'requests' | 'speed'
 
 const RANGE_LABEL: Record<AnalyticsRange, string> = {
   today: 'rangeToday', '7d': 'range7', '30d': 'range30', '90d': 'range90',
@@ -58,6 +59,9 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
   const current = report && report.range === range ? report : null
   const totals = current?.totals
   const accounts = state?.accounts ?? []
+  const hasRequests = current !== null && current.totals.requests > 0
+  const hasSpeedData = current !== null && current.totals.avgTokensPerSecond !== null
+  const speedUnavailable = metric === 'speed' && hasRequests && !hasSpeedData
 
   return (
     <div className="nw-root nw-page" data-nw-scheme={scheme} data-nw-theme={state?.config.theme ?? 'neuralwatt'}>
@@ -97,6 +101,12 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
             <Kpi label={t('kpiRequests')} value={totals ? totals.requests.toLocaleString('en-US') : '—'} meta={totals ? `${formatTokens(totals.avgTokensPerRequest)} / req` : ''} />
             <Kpi label={t('kpiEnergy')} value={totals ? formatKwh(totals.energyKwh) : '—'} meta={totals ? `${Math.round(totals.energyKwh * 3_600_000).toLocaleString('en-US')} J` : ''} />
             <Kpi label={t('kpiCache')} value={totals ? formatPercent(totals.cacheHitRate) : '—'} meta={totals ? `${formatTokens(totals.cachedTokens)} ${t('columnCached').toLowerCase()}` : ''} />
+            <Kpi
+              label={t('kpiTokPerSec')} value={totals ? formatTokPerSec(totals.avgTokensPerSecond) : '—'}
+              meta={totals && totals.avgTokensPerSecond !== null
+                ? t('kpiPeakLow', { peak: formatTokPerSecNumber(totals.peakTokensPerSecond), low: formatTokPerSecNumber(totals.lowTokensPerSecond) })
+                : ''}
+            />
           </div>
 
           <section className="nw-card nw-panel" aria-label={t('dailyActivity')}>
@@ -104,7 +114,13 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
               <div>
                 <h2 className="nw-panel__title">{t('dailyActivity')}</h2>
                 <div className="nw-panel__meta">
-                  {current && current.totals.requests > 0 ? `${t('peak', { value: formatMetric(peakOf(current.buckets, metric), metric) })}` : current ? t('noRequests') : t('loading')}
+                  {current
+                    ? hasRequests
+                      ? speedUnavailable
+                        ? t('noSpeedData')
+                        : `${t('peak', { value: formatMetric(peakOf(current.buckets, metric), metric) })}`
+                      : t('noRequests')
+                    : t('loading')}
                 </div>
               </div>
               <Segmented<Metric>
@@ -112,13 +128,18 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
                 options={[
                   { value: 'tokens', label: t('metricTokens') }, { value: 'cost', label: t('metricCost') },
                   { value: 'energy', label: t('metricEnergy') }, { value: 'requests', label: t('metricRequests') },
+                  { value: 'speed', label: t('metricTokPerSec') },
                 ]}
               />
             </div>
-            {current && current.totals.requests > 0
-              ? <ActivityChart report={current} metric={metric} />
+            {current && hasRequests && !speedUnavailable
+              ? <ActivityChart report={current} metric={metric} t={t} />
               : <div className="nw-empty" style={{ alignItems: 'center', textAlign: 'center', padding: '28px 0' }}>
-                  {loading || !current ? <span className="nw-row"><Spinner /> {t('loading')}</span> : (<><span className="nw-empty__title">{t('noRequests')}</span><span>{t('chartEmpty')}</span></>)}
+                  {loading || !current
+                    ? <span className="nw-row"><Spinner /> {t('loading')}</span>
+                    : speedUnavailable
+                      ? <><span className="nw-empty__title">{t('noSpeedData')}</span><span>{t('tokPerSecHint')}</span></>
+                      : <><span className="nw-empty__title">{t('noRequests')}</span><span>{t('chartEmpty')}</span></>}
                 </div>}
           </section>
 
@@ -198,6 +219,7 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
                       <th>{t('columnTime')}</th><th>{t('columnModel')}</th><th>{t('columnAccount')}</th>
                       <th className="nw-right">{t('columnTokens')}</th><th className="nw-right">{t('columnEnergy')}</th>
                       <th className="nw-right">{t('columnCost')}</th><th className="nw-right">{t('columnLatency')}</th>
+                      <th className="nw-right" title={t('tokPerSecHint')}>{t('columnTokPerSec')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -211,6 +233,7 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
                         <td className="nw-right nw-num">{record.energyKwh !== undefined ? formatKwh(record.energyKwh) : '—'}</td>
                         <td className="nw-right nw-num">{record.costUsd !== undefined ? formatUsd(record.costUsd) : '—'}</td>
                         <td className="nw-right nw-num">{record.durationMs !== undefined ? formatDuration(record.durationMs) : '—'}</td>
+                        <td className="nw-right nw-num" title={t('tokPerSecHint')}>{formatTokPerSec(tokensPerSecond(record))}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -270,6 +293,7 @@ function metricValue(bucket: AnalyticsBucket, metric: Metric): number {
     case 'cost': return bucket.costUsd
     case 'energy': return bucket.energyKwh
     case 'requests': return bucket.requests
+    case 'speed': return bucket.peakTokensPerSecond ?? 0
     default: return bucket.totalTokens
   }
 }
@@ -279,6 +303,7 @@ function formatMetric(value: number, metric: Metric): string {
     case 'cost': return formatUsd(value)
     case 'energy': return formatKwh(value)
     case 'requests': return Math.round(value).toLocaleString('en-US')
+    case 'speed': return formatTokPerSec(value)
     default: return formatTokens(value)
   }
 }
@@ -289,8 +314,9 @@ function peakOf(buckets: readonly AnalyticsBucket[], metric: Metric): number {
 
 const PLOT = { left: 52, right: 632, top: 14, bottom: 152 }
 
-function ActivityChart({ report, metric }: { report: AnalyticsReport; metric: Metric }) {
+function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric: Metric; t: TranslateFn }) {
   const buckets = useMemo(() => report.buckets, [report])
+  if (metric === 'speed') return <SpeedChart report={report} t={t} />
   const values = buckets.map(bucket => metricValue(bucket, metric))
   const max = Math.max(1, ...values)
   const count = buckets.length
@@ -339,6 +365,94 @@ function ActivityChart({ report, metric }: { report: AnalyticsReport; metric: Me
       </svg>
       <div className="nw-chart-legend">
         <span><span className="nw-legend-swatch" />{report.totals.requests} {report.totals.requests === 1 ? 'request' : 'requests'} · {report.buckets[0]?.label} – {report.buckets.at(-1)?.label}</span>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Token-throughput view: one line each for the highest single-request rate
+ * (peak), the mean request rate (average) and the lowest single-request rate
+ * per day, with a vertical range marker between peak and low for each day.
+ */
+function SpeedChart({ report, t }: { report: AnalyticsReport; t: TranslateFn }) {
+  const buckets = report.buckets
+  const count = buckets.length
+  const max = Math.max(1, ...buckets.map(bucket => bucket.peakTokensPerSecond ?? 0))
+  const slot = (PLOT.right - PLOT.left) / Math.max(1, count)
+  const center = (index: number): number => PLOT.left + index * slot + slot / 2
+  const yOf = (value: number): number => PLOT.bottom - (value / max) * (PLOT.bottom - PLOT.top)
+  const labelEvery = count <= 8 ? 1 : count <= 16 ? 2 : count <= 40 ? Math.ceil(count / 7) : Math.ceil(count / 9)
+  const linePath = (pick: (bucket: AnalyticsBucket) => number | null): string => {
+    let path = ''
+    let open = false
+    buckets.forEach((bucket, index) => {
+      const value = pick(bucket)
+      if (value === null) { open = false; return }
+      path += `${open ? 'L' : 'M'}${center(index).toFixed(1)} ${yOf(value).toFixed(1)} `
+      open = true
+    })
+    return path.trim()
+  }
+  const peakLine = linePath(bucket => bucket.peakTokensPerSecond)
+  const avgLine = linePath(bucket => bucket.avgTokensPerSecond)
+  const lowLine = linePath(bucket => bucket.lowTokensPerSecond)
+  const rangeWidth = Math.min(8, Math.max(2, slot * 0.34))
+  return (
+    <div>
+      <svg className="nw-chart" viewBox="0 0 660 190" role="img" aria-label={`${t('dailyActivity')} — ${t('metricTokPerSec')}`}>
+        {[0, 0.5, 1].map(fraction => {
+          const gridY = PLOT.bottom - fraction * (PLOT.bottom - PLOT.top)
+          return (
+            <g key={fraction}>
+              <line x1={PLOT.left} x2={PLOT.right} y1={gridY} y2={gridY} stroke="var(--nw-border)" strokeDasharray={fraction === 0 ? undefined : '3 4'} />
+              <text x={PLOT.left - 8} y={gridY + 3.5} textAnchor="end" fontSize="10" fill="var(--nw-fg3)">{formatTokPerSecNumber(max * fraction)}</text>
+            </g>
+          )
+        })}
+        {buckets.map((bucket, index) => {
+          const peak = bucket.peakTokensPerSecond
+          const low = bucket.lowTokensPerSecond
+          if (peak === null || low === null || peak <= low) return null
+          return (
+            <line
+              key={bucket.date} x1={center(index)} x2={center(index)} y1={yOf(peak)} y2={yOf(low)}
+              stroke="color-mix(in srgb, var(--nw-info) 34%, transparent)" strokeWidth={rangeWidth} strokeLinecap="round"
+            />
+          )
+        })}
+        <path d={peakLine} fill="none" stroke="var(--nw-info)" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
+        <path d={lowLine} fill="none" stroke="var(--nw-fg3)" strokeWidth={1.25} strokeDasharray="3 3" strokeLinejoin="round" strokeLinecap="round" />
+        <path d={avgLine} fill="none" stroke="var(--nw-accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        {buckets.map((bucket, index) => {
+          const avg = bucket.avgTokensPerSecond
+          const isLast = index === count - 1
+          return (
+            <g key={bucket.date}>
+              {avg !== null
+                ? <circle cx={center(index)} cy={yOf(avg)} r={Math.min(3, Math.max(1.6, slot * 0.14))} fill="var(--nw-accent)" stroke="var(--nw-surface)" strokeWidth={1} />
+                : null}
+              {index % labelEvery === 0 || isLast ? (
+                <text x={center(index)} y={PLOT.bottom + 16} textAnchor={isLast && count > 1 && index % labelEvery !== 0 ? 'end' : 'middle'} fontSize="10" fill="var(--nw-fg3)">
+                  {bucket.label}
+                </text>
+              ) : null}
+              <rect x={PLOT.left + index * slot} y={PLOT.top} width={slot} height={PLOT.bottom - PLOT.top} fill="transparent" pointerEvents="all">
+                <title>
+                  {bucket.peakTokensPerSecond === null || avg === null || bucket.lowTokensPerSecond === null
+                    ? `${bucket.label}: —`
+                    : `${bucket.label}: ${t('speedPeak')} ${formatTokPerSec(bucket.peakTokensPerSecond)} · ${t('speedAverage')} ${formatTokPerSec(avg)} · ${t('speedLow')} ${formatTokPerSec(bucket.lowTokensPerSecond)}`}
+                </title>
+              </rect>
+            </g>
+          )
+        })}
+      </svg>
+      <div className="nw-chart-legend">
+        <span><span className="nw-legend-swatch nw-legend-swatch--peak" />{t('speedPeak')}</span>
+        <span><span className="nw-legend-swatch nw-legend-swatch--avg" />{t('speedAverage')}</span>
+        <span><span className="nw-legend-swatch nw-legend-swatch--low" />{t('speedLow')}</span>
+        <span className="nw-faint">{report.totals.requests} {report.totals.requests === 1 ? 'request' : 'requests'} · {buckets[0]?.label} – {buckets.at(-1)?.label}</span>
       </div>
     </div>
   )

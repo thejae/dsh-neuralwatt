@@ -19,11 +19,35 @@ export function rangeStart(range: AnalyticsRange, now = Date.now()): number {
 }
 
 function emptyBucket(date: string, label: string): AnalyticsBucket {
-  return { date, label, requests: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0, totalTokens: 0, costUsd: 0, energyKwh: 0 }
+  return {
+    date, label, requests: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0, totalTokens: 0, costUsd: 0, energyKwh: 0,
+    avgTokensPerSecond: null, peakTokensPerSecond: null, lowTokensPerSecond: null,
+  }
 }
 
 export function recordTotalTokens(r: Pick<UsageRecord, 'inputTokens' | 'outputTokens' | 'cachedTokens'>): number {
   return Math.max(0, r.inputTokens) + Math.max(0, r.outputTokens) + Math.max(0, r.cachedTokens)
+}
+
+/**
+ * Output-token throughput for one recorded request: output tokens divided by
+ * the end-to-end request duration. Returns null when the record has no positive
+ * duration (for example a legacy entry), so untimed requests never distort the
+ * throughput statistics.
+ */
+export function tokensPerSecond(r: Pick<UsageRecord, 'outputTokens' | 'durationMs'>): number | null {
+  const durationMs = r.durationMs
+  if (typeof durationMs !== 'number' || !Number.isFinite(durationMs) || durationMs <= 0) return null
+  const outputTokens = typeof r.outputTokens === 'number' && Number.isFinite(r.outputTokens) ? Math.max(0, r.outputTokens) : 0
+  const rate = outputTokens / (durationMs / 1000)
+  return Number.isFinite(rate) ? rate : null
+}
+
+interface SpeedStats {
+  sum: number
+  count: number
+  peak: number
+  low: number
 }
 
 export interface BuildAnalyticsOptions {
@@ -60,6 +84,7 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
 
   const modelMap = new Map<string, ModelBreakdownRow>()
   const accountMap = new Map<string, AccountBreakdownRow>()
+  const speedByDay = new Map<string, SpeedStats>()
   const recent: UsageRecord[] = []
   let requests = 0
   let inputTokens = 0
@@ -67,6 +92,10 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
   let cachedTokens = 0
   let costUsd = 0
   let energyKwh = 0
+  let speedSum = 0
+  let speedCount = 0
+  let speedPeak = 0
+  let speedLow = Number.POSITIVE_INFINITY
 
   for (const r of records) {
     if (r.at < from || r.at > to) continue
@@ -85,7 +114,25 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
     costUsd += cost
     energyKwh += energy
 
-    const bucket = index.get(localDayKey(r.at))
+    const dayKey = localDayKey(r.at)
+    const speed = tokensPerSecond(r)
+    if (speed !== null) {
+      let stats = speedByDay.get(dayKey)
+      if (!stats) {
+        stats = { sum: 0, count: 0, peak: speed, low: speed }
+        speedByDay.set(dayKey, stats)
+      }
+      stats.sum += speed
+      stats.count += 1
+      stats.peak = Math.max(stats.peak, speed)
+      stats.low = Math.min(stats.low, speed)
+      speedSum += speed
+      speedCount += 1
+      speedPeak = Math.max(speedPeak, speed)
+      speedLow = Math.min(speedLow, speed)
+    }
+
+    const bucket = index.get(dayKey)
     if (bucket) {
       bucket.requests += 1
       bucket.inputTokens += uncached
@@ -124,12 +171,23 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
     a.energyKwh += energy
   }
 
+  for (const bucket of buckets) {
+    const stats = speedByDay.get(bucket.date)
+    if (!stats) continue
+    bucket.avgTokensPerSecond = stats.sum / stats.count
+    bucket.peakTokensPerSecond = stats.peak
+    bucket.lowTokensPerSecond = stats.low
+  }
+
   const totalTokens = inputTokens + outputTokens + cachedTokens
   const totals: AnalyticsTotals = {
     requests, inputTokens, outputTokens, cachedTokens, totalTokens, costUsd, energyKwh,
     cacheHitRate: inputTokens + cachedTokens > 0 ? (cachedTokens / (inputTokens + cachedTokens)) * 100 : 0,
     avgCostPerRequest: requests > 0 ? costUsd / requests : 0,
     avgTokensPerRequest: requests > 0 ? totalTokens / requests : 0,
+    avgTokensPerSecond: speedCount > 0 ? speedSum / speedCount : null,
+    peakTokensPerSecond: speedCount > 0 ? speedPeak : null,
+    lowTokensPerSecond: speedCount > 0 ? speedLow : null,
   }
   const byModel = [...modelMap.values()]
     .map(row => ({
