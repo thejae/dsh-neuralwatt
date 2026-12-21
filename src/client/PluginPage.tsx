@@ -362,7 +362,6 @@ interface RateLabel {
   band: RateBand
   text: string
   y: number
-  insidePeak: boolean
 }
 
 function layoutRateLabels(
@@ -391,12 +390,7 @@ function layoutRateLabels(
     { band: 'median', text: formatTokPerSecNumber(sample.median), y: medianY },
     { band: 'low', text: formatTokPerSecNumber(sample.low), y: lowY },
   ]
-  return rows.map(row => ({
-    ...row,
-    // Only rows fully inside the peak band get the peak ink. Rows that straddle
-    // a band boundary keep the normal ink so they stay readable on both sides.
-    insidePeak: row.y + rowHeight <= medianTop + 0.01,
-  }))
+  return rows
 }
 
 function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric: Metric; t: TranslateFn }) {
@@ -497,7 +491,7 @@ function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric:
                             ? layoutRateLabels({ peak, median, low }, peakTop, medianTop, lowTop, PLOT.bottom, barFontSize).map(row => (
                                 <text
                                   key={row.band}
-                                  className={row.insidePeak ? 'nw-chart__rate-label nw-chart__rate-label--on-peak' : 'nw-chart__rate-label'}
+                                  className="nw-chart__rate-label"
                                   data-band={row.band}
                                   x={x + barWidth / 2}
                                   y={row.y}

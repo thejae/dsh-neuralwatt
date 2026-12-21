@@ -20,7 +20,7 @@ export const PLUGIN_CSS = `
   --nw-rate-peak: var(--nw-accent);
   --nw-rate-median: color-mix(in srgb, var(--nw-accent) 60%, var(--nw-surface));
   --nw-rate-low: color-mix(in srgb, var(--nw-accent) 30%, var(--nw-surface));
-  --nw-rate-peak-ink: #081a17;
+  --nw-rate-ink: #081a17;
   --nw-border: rgba(8, 26, 23, 0.12);
   --nw-border-strong: rgba(8, 26, 23, 0.3);
   --nw-track: rgba(8, 26, 23, 0.08);
@@ -53,6 +53,10 @@ export const PLUGIN_CSS = `
   --nw-accent-strong: #f2a88f;
   --nw-accent-contrast: #081a17;
   --nw-accent-soft: rgba(213, 89, 52, 0.24);
+  /* Dark native bars ramp toward the light foreground; ink stays dark on all bands. */
+  --nw-rate-median: color-mix(in srgb, var(--nw-accent) 68%, var(--nw-fg));
+  --nw-rate-low: color-mix(in srgb, var(--nw-accent) 42%, var(--nw-fg));
+  --nw-rate-ink: #081a17;
   --nw-border: hsla(50, 60%, 98%, 0.14);
   --nw-border-strong: hsla(50, 60%, 98%, 0.34);
   --nw-track: hsla(50, 60%, 98%, 0.1);
@@ -79,9 +83,11 @@ export const PLUGIN_CSS = `
   --nw-accent-contrast: var(--dsw-alias-bg-base, #ffffff);
   --nw-accent-soft: color-mix(in srgb, var(--dsw-alias-brand-primary, #4d6bfe) 16%, transparent);
   --nw-rate-peak: var(--nw-accent);
-  --nw-rate-median: color-mix(in srgb, var(--nw-accent) 60%, var(--nw-surface));
-  --nw-rate-low: color-mix(in srgb, var(--nw-accent) 30%, var(--nw-surface));
-  --nw-rate-peak-ink: #ffffff;
+  /* Harness accents flip with the scheme (dark ink on light, light ink on dark);
+     keep the bands near the accent so the paired contrast ink stays readable. */
+  --nw-rate-median: color-mix(in srgb, var(--nw-accent) 80%, var(--nw-surface));
+  --nw-rate-low: color-mix(in srgb, var(--nw-accent) 65%, var(--nw-surface));
+  --nw-rate-ink: var(--nw-accent-contrast);
   --nw-border: var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.12));
   --nw-border-strong: var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.3));
   --nw-track: var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.12));
@@ -470,8 +476,7 @@ export const PLUGIN_CSS = `
 .nw-legend-swatch--peak { background: var(--nw-rate-peak); }
 .nw-legend-swatch--median { background: var(--nw-rate-median); }
 .nw-legend-swatch--low { background: var(--nw-rate-low); }
-.nw-chart__rate-label { fill: var(--nw-fg); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; pointer-events: none; }
-.nw-chart__rate-label--on-peak { fill: var(--nw-rate-peak-ink); }
+.nw-chart__rate-label { fill: var(--nw-rate-ink); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; pointer-events: none; }
 .nw-table-wrap { overflow-x: auto; scrollbar-width: thin; margin: 0 -4px; }
 .nw-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .nw-table th { text-align: left; font-size: 10.5px; font-weight: 600; color: var(--nw-fg3); letter-spacing: 0.04em; text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid var(--nw-border); white-space: nowrap; }

@@ -15,6 +15,11 @@ All notable changes to this project are documented here. The format follows
   views); the hover tooltip still lists them for every range.
 - The Usage dashboard now opens on the **7-day** range by default.
 
+### Fixed
+
+- Throughput chart value labels now use theme-aware ink, so they stay readable
+  on dark themes.
+
 ## [0.4.0] - 2026-12-21
 
 ### Added

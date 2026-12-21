@@ -598,6 +598,16 @@ describe('client components render server-side without crashing', () => {
     expect(rateBands(speedChart)[0]!.width).not.toBe(barWidths(page)[0])
   })
 
+  it('keeps throughput value labels legible across light and dark themes', () => {
+    expect(PLUGIN_CSS).toMatch(/\.nw-chart__rate-label\s*\{\s*fill:\s*var\(--nw-rate-ink\)/)
+    // Harness dark (and light) accents pair with the host's accent-contrast
+    // ink; hard-coding white here made the labels disappear on dark themes.
+    expect(PLUGIN_CSS).toContain('--nw-rate-ink: var(--nw-accent-contrast);')
+    expect(PLUGIN_CSS).not.toContain('--nw-rate-peak-ink: #ffffff')
+    const harnessRule = PLUGIN_CSS.match(/\.nw-root\[data-nw-theme="harness"\] \{([\s\S]*?)\n\}/)?.[1] ?? ''
+    expect(harnessRule).toContain('--nw-rate-ink: var(--nw-accent-contrast);')
+  })
+
   it('opens the Usage dashboard on the 7-day range by default', () => {
     const state = makeState()
     const page = renderToStaticMarkup(<PluginPage client={fakeClient(state)} t={t} />)
