@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format follows
   plotting the median alone. The three values are printed inside each bar,
   top-aligned to their bands, when the bars are wide enough (7- and 30-day
   views); the hover tooltip still lists them for every range.
+  The in-bar values use the same font weight as the axis labels.
 - The Usage dashboard now opens on the **7-day** range by default.
 
 ### Fixed

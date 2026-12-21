@@ -608,6 +608,11 @@ describe('client components render server-side without crashing', () => {
     expect(harnessRule).toContain('--nw-rate-ink: var(--nw-accent-contrast);')
   })
 
+  it('draws throughput values at the same weight as the axis labels', () => {
+    expect(PLUGIN_CSS).toMatch(/\.nw-chart text\s*\{[^}]*font-weight:\s*400;/)
+    expect(PLUGIN_CSS).not.toMatch(/\.nw-chart__rate-label\s*\{[^}]*font-weight/)
+  })
+
   it('opens the Usage dashboard on the 7-day range by default', () => {
     const state = makeState()
     const page = renderToStaticMarkup(<PluginPage client={fakeClient(state)} t={t} />)
