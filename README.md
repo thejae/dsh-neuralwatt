@@ -6,7 +6,7 @@
 
 [![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-0.3.x-0f766e?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white)](#requirements)
-[![Version](https://img.shields.io/badge/version-0.3.0-d55934?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.4.0-d55934?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-444444?style=flat-square)](LICENSE)
 
 
@@ -105,7 +105,7 @@ Choose how much the sidebar card shows in **Settings → Neuralwatt → Appearan
 
 | Sidebar · Compact | Sidebar · Minimal |
 | :---: | :---: |
-| ![Compact sidebar view with two quota bars and no tabs or footer](assets/readme/sidebar-compact.png) | ![Minimal sidebar view as a single quota pill](assets/readme/sidebar-minimal.png) |
+| ![Compact sidebar view with two quota bars and no tabs or footer](assets/readme/sidebar-compact.png) | ![Minimal sidebar view as a full-width quota pill](assets/readme/sidebar-minimal.png) |
 
 ![Settings Appearance tab with the Sidebar view radio cards](assets/readme/settings-appearance.png)
 

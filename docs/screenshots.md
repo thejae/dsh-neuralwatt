@@ -39,7 +39,7 @@ tooltip), excluding time to first token.
 ### Sidebar view options
 
 The sidebar card can be **Expanded** (Quota / Trend tabs), **Compact** (two
-quota bars) or **Minimal** (a single quota pill). Compare them side by side:
+quota bars) or **Minimal** (a full-width single quota pill). Compare them side by side:
 
 ![Expanded, Compact and Minimal sidebar card views side by side](../assets/readme/sidebar-views.png)
 

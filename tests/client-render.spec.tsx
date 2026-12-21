@@ -389,6 +389,12 @@ describe('client components render server-side without crashing', () => {
     expect(minimal).not.toContain('nw-sidebar__foot')
     expect(minimal).not.toContain('nw-compact-row')
     expect(minimal).toContain('aria-label="openDashboardAria: Main Account, Period allowance 70%"')
+    // The minimal pill spans the sidebar and its quota bar fills the remaining width.
+    expect(PLUGIN_CSS).toMatch(/\.nw-sidebar-root--minimal\s*\{[^}]*align-items:\s*stretch/)
+    expect(PLUGIN_CSS).toMatch(/\.nw-sidebar-pill\s*\{[^}]*width:\s*100%/)
+    expect(PLUGIN_CSS).toMatch(/\.nw-sidebar-pill\s*\{[^}]*min-width:\s*0/)
+    expect(PLUGIN_CSS).toMatch(/\.nw-sidebar-pill__bar\s*\{[^}]*flex:\s*1 1 auto[^}]*width:\s*auto/)
+    expect(PLUGIN_CSS).not.toMatch(/\.nw-view-preview__pill \.nw-sidebar-pill__bar\s*\{[^}]*width:\s*52px/)
 
     const minimalStaleState = makeState({ sidebarView: 'minimal' })
     minimalStaleState.accounts[0] = { ...minimalStaleState.accounts[0]!, quotaStale: true }

@@ -285,13 +285,13 @@ export const PLUGIN_CSS = `
 .nw-compact-row__pct { flex: none; color: var(--nw-fg); font-weight: 700; font-variant-numeric: tabular-nums; }
 .nw-compact-row .nw-bar { display: block; width: 100%; height: 5px; min-width: 0; }
 .nw-sidebar__cache-note--compact { margin-bottom: 0; }
-.nw-sidebar-root--minimal { justify-content: center; align-items: center; }
-.nw-sidebar-pill { display: inline-flex; align-items: center; gap: 6px; height: 26px; max-width: 100%; padding: 0 9px 0 7px; border-radius: 999px; border: 1px solid var(--nw-border); background: var(--nw-surface); color: var(--nw-fg); cursor: pointer; transition: border-color 120ms ease, background 120ms ease, opacity 120ms ease; }
+.nw-sidebar-root--minimal { align-items: stretch; }
+.nw-sidebar-pill { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; max-width: 100%; height: 26px; padding: 0 9px 0 7px; border-radius: 999px; border: 1px solid var(--nw-border); background: var(--nw-surface); color: var(--nw-fg); cursor: pointer; transition: border-color 120ms ease, background 120ms ease, opacity 120ms ease; }
 .nw-sidebar-pill:hover { border-color: var(--nw-border-strong); background: var(--nw-surface-2); }
 .nw-sidebar-pill:focus-visible { outline: 2px solid var(--nw-accent); outline-offset: 2px; }
 .nw-sidebar-pill--cached { opacity: 0.72; }
 .nw-sidebar-pill__mark { display: inline-flex; align-items: center; flex: none; color: var(--nw-accent); }
-.nw-sidebar-pill__bar { display: block; flex: none; width: 64px; height: 5px; min-width: 0; }
+.nw-sidebar-pill__bar { display: block; flex: 1 1 auto; width: auto; height: 5px; min-width: 0; }
 .nw-sidebar-pill__pct { flex: none; min-width: 30px; text-align: right; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .nw-trend-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 9px; }
 .nw-stat { padding: 7px 8px; border-radius: 9px; background: var(--nw-surface-2); border: 1px solid transparent; min-width: 0; }
@@ -394,7 +394,6 @@ export const PLUGIN_CSS = `
 .nw-view-preview__metric .nw-bar { display: block; width: 100%; height: 4px; min-width: 0; }
 .nw-view-preview__foot { display: flex; justify-content: space-between; gap: 6px; padding-top: 4px; border-top: 1px solid var(--nw-border); color: var(--nw-fg3); font-size: 8.5px; white-space: nowrap; }
 .nw-view-preview__pill.nw-sidebar-pill { height: 24px; padding: 0 8px; gap: 5px; cursor: default; }
-.nw-view-preview__pill .nw-sidebar-pill__bar { width: 52px; }
 .nw-view-preview__pill .nw-sidebar-pill__pct { min-width: 26px; font-size: 10px; }
 
 /* Usage bar style selector (Appearance) */
