@@ -18,6 +18,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- TPS (decode) peak no longer reports tens of thousands of tokens per second
+  when a response is delivered in a burst: decode samples with a first-to-last
+  chunk window shorter than 250 ms are treated as unmeasurable and excluded
+  from the dashboard and sidebar statistics.
 - Throughput chart value labels now use theme-aware ink, so they stay readable
   on dark themes.
 

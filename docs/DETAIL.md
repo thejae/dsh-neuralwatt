@@ -76,9 +76,11 @@ day without streamed requests shows no decode bar.
 
 Requests recorded without a positive end-to-end duration or with no output
 tokens are left out of the end-to-end medians, peaks and lows. Decode TPS also
-leaves out requests without a measured streaming window (non-streamed or
-single-chunk responses), so a non-streaming setup shows `—` for TPS (decode)
-and its dashboard metrics while end-to-end tok/s still works.
+leaves out requests without a usable streaming window: non-streamed,
+single-chunk and burst-delivered responses whose first-to-last-chunk window is
+shorter than 250 ms (too short to measure generation speed reliably, and the
+source of implausibly high peaks). A non-streaming setup shows `—` for TPS
+(decode) and its dashboard metrics while end-to-end tok/s still works.
 
 ## Getting started
 

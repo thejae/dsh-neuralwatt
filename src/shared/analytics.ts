@@ -11,6 +11,15 @@ import { localDayKey, shortDayLabel } from './format.ts'
 
 export const RANGE_DAYS: Record<AnalyticsRange, number> = { today: 1, '7d': 7, '30d': 30, '90d': 90 }
 
+/**
+ * Shortest decode window treated as a streaming measurement. Providers and
+ * networks can coalesce most or all of a response into a few bursts, leaving
+ * only a couple of milliseconds between the first and last chunk even for
+ * hundreds of tokens. Dividing those tokens by such a tiny window produces
+ * rates of 10K–60K tok/s that are artifacts of delivery, not generation speed.
+ */
+export const MIN_DECODE_WINDOW_MS = 250
+
 export function rangeStart(range: AnalyticsRange, now = Date.now()): number {
   const d = new Date(now)
   const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0)
@@ -51,12 +60,13 @@ export function tokensPerSecond(r: Pick<UsageRecord, 'outputTokens' | 'durationM
  * Decode throughput (TPS) for one recorded request: output tokens divided by
  * the time between the first and last streamed content chunk. Unlike the
  * end-to-end rate it excludes time to first token and anything after the last
- * token. Returns null when the record has no positive decode window (non-
- * streamed, single-chunk or legacy records) or no output tokens.
+ * token. Returns null when the record has no usable decode window (non-
+ * streamed, single-chunk, burst-delivered or legacy records), i.e. no positive
+ * window of at least {@link MIN_DECODE_WINDOW_MS}, or no output tokens.
  */
 export function decodeTokensPerSecond(r: Pick<UsageRecord, 'outputTokens' | 'decodeMs'>): number | null {
   const decodeMs = r.decodeMs
-  if (typeof decodeMs !== 'number' || !Number.isFinite(decodeMs) || decodeMs <= 0) return null
+  if (typeof decodeMs !== 'number' || !Number.isFinite(decodeMs) || decodeMs < MIN_DECODE_WINDOW_MS) return null
   const outputTokens = typeof r.outputTokens === 'number' && Number.isFinite(r.outputTokens) ? Math.max(0, r.outputTokens) : 0
   if (outputTokens <= 0) return null
   const rate = outputTokens / (decodeMs / 1000)

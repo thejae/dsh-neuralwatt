@@ -7,6 +7,7 @@ import {
   DISPLAY_NAME, PROVIDER_ID, type ModelInfo, type NeuralwattConfig, type UsageRecord,
 } from '../shared/types.ts'
 import { estimateCostUsd } from '../shared/quota.ts'
+import { MIN_DECODE_WINDOW_MS } from '../shared/analytics.ts'
 import { buildChatPayload, ChatStreamDecoder, decodeCompleteResponse, normalizeEnergy, SseParser, type AttachmentsLike, type EnergyAccounting, type TokenAccounting } from './chat.ts'
 import { errorMessage, type HttpTransport } from './http.ts'
 import type { AccountService } from './accounts.ts'
@@ -295,7 +296,7 @@ export class NeuralwattAdapter extends LlmAdapter {
       ...(cost !== null ? { costUsd: cost } : {}),
       durationMs,
       ...(ttftMs !== undefined ? { ttftMs } : {}),
-      ...(decodeMs !== undefined && decodeMs > 0 ? { decodeMs } : {}),
+      ...(decodeMs !== undefined && decodeMs >= MIN_DECODE_WINDOW_MS ? { decodeMs } : {}),
       ...(telemetry.telemetry?.finishReason ? { finishReason: telemetry.telemetry.finishReason } : {}),
     }
     this.options.usage.record(record)

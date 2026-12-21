@@ -338,6 +338,53 @@ describe('NeuralwattAdapter', () => {
     expect(rec.decodeMs).toBeUndefined()
   })
 
+  it('omits the decode window when all tokens arrive in a short burst', async () => {
+    const encoder = new TextEncoder()
+    let controller!: ReadableStreamDefaultController<Uint8Array>
+    const body = new ReadableStream<Uint8Array>({ start(c) { controller = c } })
+    const send = (event: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
+    let clock = 10_000
+    const { adapter, fetchMock, records } = harness(
+      () => new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
+      {},
+      () => clock,
+    )
+    const iterator = adapter.stream({
+      provider: 'neuralwatt', model: 'deepseek-v4.1-flash', messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }], source: { kind: 'user' } }],
+      sessionId: 'session-1', reasoningEffort: 'high', maxTokens: 100,
+    } as never)[Symbol.asyncIterator]()
+    const until = async (type: string) => {
+      for (;;) {
+        const next = await iterator.next()
+        if (next.done) throw new Error(`stream ended before ${type}`)
+        if (next.value.type === type) return next.value
+      }
+    }
+    const first = until('text-delta')
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    clock = 10_500
+    send({ choices: [{ index: 0, delta: { content: 'a' }, finish_reason: null }] })
+    await first
+    clock = 10_502
+    send({ choices: [{ index: 0, delta: { content: 'b' }, finish_reason: null }] })
+    await until('text-delta')
+    clock = 10_600
+    send({
+      choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 },
+    })
+    controller.enqueue(encoder.encode('data: [DONE]\n\n'))
+    controller.close()
+    await until('finish')
+
+    expect(records).toHaveLength(1)
+    const rec = records[0]!
+    expect(rec.outputTokens).toBe(2)
+    expect(rec.ttftMs).toBe(500)
+    expect(rec.decodeMs).toBeUndefined()
+    expect(rec.durationMs).toBe(502)
+  })
+
   it('keeps usage telemetry separate when two streams overlap', async () => {
     const encoder = new TextEncoder()
     const streams: Array<{ response: Response; send: (event: unknown) => void; end: () => void }> = []

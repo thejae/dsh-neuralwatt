@@ -270,6 +270,10 @@ describe('analytics', () => {
   it('computes decode TPS from the streaming window and medians it separately from end-to-end TPS', () => {
     expect(decodeTokensPerSecond({ outputTokens: 100, decodeMs: 2000 })).toBe(50)
     expect(decodeTokensPerSecond({ outputTokens: 100, decodeMs: 0 })).toBeNull()
+    // Burst-delivered responses leave a window too short to measure; ignore them.
+    expect(decodeTokensPerSecond({ outputTokens: 121, decodeMs: 2 })).toBeNull()
+    expect(decodeTokensPerSecond({ outputTokens: 100, decodeMs: 249 })).toBeNull()
+    expect(decodeTokensPerSecond({ outputTokens: 100, decodeMs: 250 })).toBe(400)
     expect(decodeTokensPerSecond({ outputTokens: 100 })).toBeNull()
     expect(decodeTokensPerSecond({ outputTokens: 0, decodeMs: 2000 })).toBeNull()
     expect(decodeTokensPerSecond({ outputTokens: -5, decodeMs: 2000 })).toBeNull()
@@ -287,10 +291,12 @@ describe('analytics', () => {
       { at: now - 240_000, accountId: 'a', accountName: 'A', model: 'm', inputTokens: 1000, outputTokens: 0, cachedTokens: 0, durationMs: 1000, decodeMs: 500 },
       // Stale record with an impossible window is ignored rather than inflating decode TPS.
       { at: now - 300_000, accountId: 'a', accountName: 'A', model: 'm', inputTokens: 1000, outputTokens: 100, cachedTokens: 0, durationMs: 1000, decodeMs: 0 },
+      // Burst-delivered response: 121 tokens arrived 2 ms apart; ignore its decode rate.
+      { at: now - 360_000, accountId: 'a', accountName: 'A', model: 'm', inputTokens: 1000, outputTokens: 121, cachedTokens: 0, durationMs: 792, ttftMs: 790, decodeMs: 2 },
     ]
     const report = buildAnalytics(records, { range: 'today', now })
-    expect(report.totals.requests).toBe(5)
-    // End-to-end: median of 50, 100, 200, 100 → 100.
+    expect(report.totals.requests).toBe(6)
+    // End-to-end: median of 50, 100, 200, 100, 153 → 100.
     expect(report.totals.medianTokensPerSecond).toBe(100)
     expect(report.totals.peakTokensPerSecond).toBe(200)
     expect(report.totals.lowTokensPerSecond).toBe(50)
