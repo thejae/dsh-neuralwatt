@@ -541,19 +541,33 @@ describe('client components render server-side without crashing', () => {
       return markup.slice(start, markup.indexOf('</svg>', start) + '</svg>'.length)
     }
     const barWidths = (markup: string): string[] => [...chartOf(markup).matchAll(/<rect x="[^"]+" y="[^"]+" width="([^"]+)" height="[^"]+" rx=/g)].map(match => match[1]!)
+    const rateBands = (chart: string): { band: string; width: string; top: string }[] => [
+      ...chart.matchAll(/<rect class="nw-chart__rate-band" data-band="(peak|median|low)" x="[^"]+" y="([^"]+)" width="([^"]+)" height="[^"]+"/g),
+    ].map(match => ({ band: match[1]!, top: match[2]!, width: match[3]! }))
+    const rateLabels = (chart: string): { band: string; y: string; text: string }[] => [
+      ...chart.matchAll(/<text class="nw-chart__rate-label[^"]*" data-band="(peak|median|low)" x="[^"]+" y="([^"]+)"[^>]*>([^<]+)<\/text>/g),
+    ].map(match => ({ band: match[1]!, y: match[2]!, text: match[3]! }))
 
     const speed = renderToStaticMarkup(
       <PluginPage client={client} t={t} initialRange="30d" initialReport={state.analytics} initialMetric="speed" />,
     )
     const speedChart = chartOf(speed)
     expect(speed).toContain('aria-label="dailyActivity — metricTokPerSec"')
-    // Throughput uses the same plain bars as the other metrics: no range lines or point markers.
-    expect(speed).not.toContain('nw-legend-swatch--')
+    // Throughput uses a stacked peak/median/low range bar per bucket, with the
+    // three values printed inside the bar. No separate range lines or point markers.
+    expect(speed).toContain('nw-legend-swatch--peak')
+    expect(speed).toContain('nw-legend-swatch--median')
+    expect(speed).toContain('nw-legend-swatch--low')
     expect(speedChart).not.toContain('<circle')
     expect(speedChart).not.toContain('<path')
     expect(speedChart).not.toContain('stroke-dasharray="3 3"')
     expect(speedChart.match(/<rect x=/g)?.length).toBeGreaterThan(0)
-    // Bars plot the median while the hover tooltip repeats that bucket's peak/median/low.
+    // One bar per populated bucket in the shared fixture, each with three bands and labels.
+    expect(rateBands(speedChart).map(band => band.band)).toEqual(['low', 'median', 'peak', 'low', 'median', 'peak'])
+    expect(rateLabels(speedChart).map(label => `${label.band}:${label.text}`)).toEqual([
+      'peak:200', 'median:200', 'low:200', 'peak:476', 'median:476', 'low:476',
+    ])
+    // The hover tooltip still repeats that bucket's peak/median/low.
     expect(speedChart).toContain('speedPeak')
     expect(speedChart).toContain('speedMedian')
     expect(speedChart).toContain('speedLow')
@@ -569,15 +583,27 @@ describe('client components render server-side without crashing', () => {
     expect(decode).toContain('aria-label="dailyActivity — metricTpsDecode"')
     expect(decodeChart).toContain('speedPeak 571 tok/s · speedMedian 571 tok/s · speedLow 571 tok/s')
     expect(decodeChart).toContain('speedPeak 227 tok/s · speedMedian 227 tok/s · speedLow 227 tok/s')
-    expect(decode).not.toContain('nw-legend-swatch--')
+    expect(decode).toContain('nw-legend-swatch--peak')
+    expect(decode).toContain('nw-legend-swatch--median')
+    expect(decode).toContain('nw-legend-swatch--low')
     expect(decodeChart).not.toContain('<circle')
     expect(decodeChart).not.toContain('<path')
     expect(decodeChart).not.toContain('stroke-dasharray="3 3"')
-    // Tokens, end-to-end speed and decode speed all draw bars of identical width.
-    expect(barWidths(speed).length).toBeGreaterThan(0)
-    expect(barWidths(speed).length).toBe(barWidths(page).length)
-    expect(barWidths(speed)).toEqual(barWidths(page))
-    expect(barWidths(decode)).toEqual(barWidths(page))
+    expect(rateBands(decodeChart)).toHaveLength(6)
+    expect(rateLabels(decodeChart)).toHaveLength(6)
+    // Range bars are wider than the token bars so three labels can sit inside
+    // them; their width is stable across the two throughput metrics.
+    expect(rateBands(speedChart).every(band => band.width === rateBands(speedChart)[0]!.width)).toBe(true)
+    expect(rateBands(decodeChart).every(band => band.width === rateBands(speedChart)[0]!.width)).toBe(true)
+    expect(rateBands(speedChart)[0]!.width).not.toBe(barWidths(page)[0])
+  })
+
+  it('opens the Usage dashboard on the 7-day range by default', () => {
+    const state = makeState()
+    const page = renderToStaticMarkup(<PluginPage client={fakeClient(state)} t={t} />)
+    const rangeGroup = page.match(/<div class="nw-seg" role="group" aria-label="pageTitle">.*?<\/div>/)?.[0] ?? ''
+    expect(rangeGroup).toContain('aria-pressed="true">range7</button>')
+    expect(rangeGroup).not.toContain('aria-pressed="true">range30</button>')
   })
 
   it('stacks Live Accounts and Usage by Model at full page width', () => {

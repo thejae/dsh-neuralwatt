@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import {
   ANALYTICS_RANGES, type AccountView, type AnalyticsBucket, type AnalyticsRange, type AnalyticsReport,
 } from '../shared/types.ts'
@@ -35,7 +35,7 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
   const snapshot = useClient(client)
   const scheme = useScheme(client)
   const now = useNow(60_000)
-  const [range, setRange] = useState<AnalyticsRange>(initialRange ?? '30d')
+  const [range, setRange] = useState<AnalyticsRange>(initialRange ?? '7d')
   const [metric, setMetric] = useState<Metric>(initialMetric ?? 'tokens')
   const [account, setAccount] = useState<string>('all')
   const [report, setReport] = useState<AnalyticsReport | null>(initialReport ?? null)
@@ -346,22 +346,84 @@ function peakOf(buckets: readonly AnalyticsBucket[], metric: Metric): number {
 }
 
 /**
- * Daily activity bars. Every metric uses the same slot, bar width and styling;
- * the two throughput views plot each day's median request rate, with that
- * day's peak/median/low sample repeated in the bar tooltip.
+ * Daily activity bars. Ordinary metrics use one bar per day. The two
+ * throughput views use a stacked range bar per day: the low band runs from
+ * zero to the day's low, the median band from low to median, and the peak
+ * band from median to peak. The top of the bar and the y-axis therefore stay
+ * in tok/s, while the three bands mark where the day's statistics fall. When
+ * the bars are wide enough (today, 7d and 30d), the three numeric values are
+ * printed inside each bar, top-aligned to their bands; 90d keeps the tooltip.
  */
 const PLOT = { left: 52, right: 632, top: 14, bottom: 152 }
 
+type RateBand = 'peak' | 'median' | 'low'
+
+interface RateLabel {
+  band: RateBand
+  text: string
+  y: number
+  insidePeak: boolean
+}
+
+function layoutRateLabels(
+  sample: { peak: number; median: number; low: number },
+  peakTop: number,
+  medianTop: number,
+  lowTop: number,
+  barBottom: number,
+  fontSize: number,
+): RateLabel[] {
+  // SVG glyph boxes are ~1.4em tall; use that for collision and clamping.
+  const rowHeight = fontSize * 1.45
+  const rowStep = rowHeight + 0.8
+  const pad = 2.2
+  const peakY = peakTop + pad
+  const minLowY = peakY + rowStep * 2
+  const maxLowY = barBottom - pad - rowHeight
+  // Three rows don't fit in every bar; skip them rather than spilling onto the axis.
+  if (maxLowY < minLowY) return []
+  // Keep each number top-aligned to its band (peak at the bar top), but stack
+  // colliding rows (equal values, thin low/median bands) without overlap.
+  const lowY = Math.min(Math.max(lowTop + pad, minLowY), maxLowY)
+  const medianY = Math.min(Math.max(medianTop + pad, peakY + rowStep), lowY - rowStep)
+  const rows: Array<Pick<RateLabel, 'band' | 'text' | 'y'>> = [
+    { band: 'peak', text: formatTokPerSecNumber(sample.peak), y: peakY },
+    { band: 'median', text: formatTokPerSecNumber(sample.median), y: medianY },
+    { band: 'low', text: formatTokPerSecNumber(sample.low), y: lowY },
+  ]
+  return rows.map(row => ({
+    ...row,
+    // Only rows fully inside the peak band get the peak ink. Rows that straddle
+    // a band boundary keep the normal ink so they stay readable on both sides.
+    insidePeak: row.y + rowHeight <= medianTop + 0.01,
+  }))
+}
+
 function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric: Metric; t: TranslateFn }) {
+  const clipPrefix = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const buckets = useMemo(() => report.buckets, [report])
-  const values = buckets.map(bucket => metricValue(bucket, metric))
+  const rateMetric = isRateMetric(metric)
+  const rateSamples = rateMetric ? buckets.map(bucket => rateSample(bucket, metric)) : []
+  // Rate bars are scaled to the day's peak so the stack top and y-axis are real tok/s.
+  const values = buckets.map((bucket, index) => rateMetric ? (rateSamples[index]!.peak ?? 0) : metricValue(bucket, metric))
   const max = Math.max(1, ...values)
+  const dailyPeak = Math.max(0, ...values)
   const count = buckets.length
   const slot = (PLOT.right - PLOT.left) / Math.max(1, count)
-  const barWidth = Math.min(26, Math.max(2, slot * 0.62))
+  const barWidth = rateMetric ? Math.min(36, Math.max(2, slot * 0.92)) : Math.min(26, Math.max(2, slot * 0.62))
   const labelEvery = count <= 8 ? 1 : count <= 16 ? 2 : count <= 40 ? Math.ceil(count / 7) : Math.ceil(count / 9)
-  const dailyPeak = Math.max(0, ...values)
-  const rateMetric = isRateMetric(metric)
+  let rateLabelChars = 1
+  for (const sample of rateSamples) {
+    if (sample.peak === null || sample.median === null || sample.low === null) continue
+    for (const value of [sample.peak, sample.median, sample.low]) {
+      rateLabelChars = Math.max(rateLabelChars, formatTokPerSecNumber(value).length)
+    }
+  }
+  // Keep four-character K values inside a 30-day bar; 90-day bars are too
+  // narrow for three legible rows, so they rely on the tooltip.
+  const rateFontSize = Math.min(10, (barWidth - 2.2) / (rateLabelChars * 0.62))
+  const showRateLabels = rateMetric && barWidth >= 17 && rateFontSize >= 6
+  const plotHeight = PLOT.bottom - PLOT.top
   const axisValue = (fraction: number): string => {
     const raw = max * fraction
     if (metric === 'tokens') return formatTokens(raw)
@@ -382,7 +444,7 @@ function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric:
     <div>
       <svg className="nw-chart" viewBox="0 0 660 190" role="img" aria-label={`${t('dailyActivity')} — ${t(METRIC_LABEL[metric])}`}>
         {[0, 0.5, 1].map(fraction => {
-          const y = PLOT.bottom - fraction * (PLOT.bottom - PLOT.top)
+          const y = PLOT.bottom - fraction * plotHeight
           return (
             <g key={fraction}>
               <line x1={PLOT.left} x2={PLOT.right} y1={y} y2={y} stroke="var(--nw-border)" strokeDasharray={fraction === 0 ? undefined : '3 4'} />
@@ -392,29 +454,86 @@ function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric:
         })}
         {buckets.map((bucket, index) => {
           const value = values[index]!
-          const height = value <= 0 ? 0 : Math.max(2, (value / max) * (PLOT.bottom - PLOT.top))
+          const sample = rateMetric ? rateSamples[index]! : null
+          const rateReady = sample !== null && sample.peak !== null && sample.median !== null && sample.low !== null
+          const height = rateMetric
+            ? (rateReady ? (sample!.peak! / max) * plotHeight : 0)
+            : (value <= 0 ? 0 : Math.max(2, (value / max) * plotHeight))
           const x = PLOT.left + index * slot + (slot - barWidth) / 2
           const y = PLOT.bottom - height
+          // Shorter bars get smaller type so all three rows stay inside.
+          const barFontSize = Math.min(rateFontSize, (height - 6) / 4.35)
           const isLast = index === count - 1
-          const isPeak = value > 0 && value === dailyPeak
+          const xLabel = isLast && count > 1 && index % labelEvery !== 0
+          const label = (
+            <text x={x + barWidth / 2} y={PLOT.bottom + 16} textAnchor={xLabel ? 'end' : 'middle'} fontSize="10" fill="var(--nw-fg3)">
+              {bucket.label}
+            </text>
+          )
           return (
             <g key={bucket.date}>
-              <rect x={x} y={y} width={barWidth} height={height} rx={Math.min(3, barWidth / 2)} fill={isLast || isPeak ? 'var(--nw-accent)' : 'color-mix(in srgb, var(--nw-accent) 42%, transparent)'}>
-                <title>{barTitle(bucket, value)}</title>
-              </rect>
-              {index % labelEvery === 0 || isLast ? (
-                <text x={x + barWidth / 2} y={PLOT.bottom + 16} textAnchor={isLast && count > 1 && index % labelEvery !== 0 ? 'end' : 'middle'} fontSize="10" fill="var(--nw-fg3)">
-                  {bucket.label}
-                </text>
-              ) : null}
+              {rateMetric ? (
+                rateReady && height > 0 ? (
+                  <>
+                    <title>{barTitle(bucket, value)}</title>
+                    <clipPath id={`${clipPrefix}-rate-${index}`}>
+                      <rect x={x} y={y} width={barWidth} height={height} rx={Math.min(2.5, barWidth / 2)} />
+                    </clipPath>
+                    {(() => {
+                      const peak = sample!.peak!
+                      const median = sample!.median!
+                      const low = sample!.low!
+                      const peakTop = PLOT.bottom - (peak / max) * plotHeight
+                      const medianTop = PLOT.bottom - (median / max) * plotHeight
+                      const lowTop = PLOT.bottom - (low / max) * plotHeight
+                      return (
+                        <>
+                          <g clipPath={`url(#${clipPrefix}-rate-${index})`}>
+                            <rect className="nw-chart__rate-band" data-band="low" x={x} y={lowTop} width={barWidth} height={Math.max(0, PLOT.bottom - lowTop)} fill="var(--nw-rate-low)" />
+                            <rect className="nw-chart__rate-band" data-band="median" x={x} y={medianTop} width={barWidth} height={Math.max(0, lowTop - medianTop + 0.2)} fill="var(--nw-rate-median)" />
+                            <rect className="nw-chart__rate-band" data-band="peak" x={x} y={peakTop} width={barWidth} height={Math.max(0, medianTop - peakTop + 0.2)} fill="var(--nw-rate-peak)" />
+                          </g>
+                          {showRateLabels && barFontSize >= 6
+                            ? layoutRateLabels({ peak, median, low }, peakTop, medianTop, lowTop, PLOT.bottom, barFontSize).map(row => (
+                                <text
+                                  key={row.band}
+                                  className={row.insidePeak ? 'nw-chart__rate-label nw-chart__rate-label--on-peak' : 'nw-chart__rate-label'}
+                                  data-band={row.band}
+                                  x={x + barWidth / 2}
+                                  y={row.y}
+                                  textAnchor="middle"
+                                  dominantBaseline="hanging"
+                                  fontSize={barFontSize}
+                                >
+                                  {row.text}
+                                </text>
+                              ))
+                            : null}
+                        </>
+                      )
+                    })()}
+                  </>
+                ) : null
+              ) : (
+                <rect x={x} y={y} width={barWidth} height={height} rx={Math.min(3, barWidth / 2)} fill={isLast || (value > 0 && value === dailyPeak) ? 'var(--nw-accent)' : 'color-mix(in srgb, var(--nw-accent) 42%, transparent)'}>
+                  <title>{barTitle(bucket, value)}</title>
+                </rect>
+              )}
+              {index % labelEvery === 0 || isLast ? label : null}
             </g>
           )
         })}
       </svg>
       <div className="nw-chart-legend">
-        <span>
-          <span className="nw-legend-swatch" />
-          {rateMetric ? `${t('speedMedian')} · ` : ''}{report.totals.requests} {report.totals.requests === 1 ? 'request' : 'requests'} · {buckets[0]?.label} – {buckets.at(-1)?.label}
+        {rateMetric ? (
+          <span className="nw-chart-legend__series">
+            <span><span className="nw-legend-swatch nw-legend-swatch--peak" />{t('speedPeak')}</span>
+            <span><span className="nw-legend-swatch nw-legend-swatch--median" />{t('speedMedian')}</span>
+            <span><span className="nw-legend-swatch nw-legend-swatch--low" />{t('speedLow')}</span>
+          </span>
+        ) : null}
+        <span className="nw-chart-legend__meta">
+          {report.totals.requests} {report.totals.requests === 1 ? 'request' : 'requests'} · {buckets[0]?.label} – {buckets.at(-1)?.label}
         </span>
       </div>
     </div>

@@ -15,10 +15,12 @@ the composer quota popover.
 ![Usage dashboard with sample KPI cards, daily token chart, usage by model, live account quotas and recent requests](../assets/readme/usage-dashboard.png)
 
 With the **E2E Tok/s** daily-activity metric selected, the graph plots each
-day's median end-to-end request rate as a bar (hovering a bar reveals that
-day's peak, median and low). The overview row ends with the **Median E2E
-tok/s** and **TPS (decode)** cards (each with peak and low in its subcaption),
-and Recent requests includes an **E2E tok/s** column:
+day's peak, median and low end-to-end request rate as a stacked range bar
+(peak at the top, low at the base), with the three values printed inside the
+bar when it is wide enough. Hovering a bar always reveals that day's peak,
+median and low. The overview row ends with the **Median E2E tok/s** and
+**TPS (decode)** cards (each with peak and low in its subcaption), and Recent
+requests includes an **E2E tok/s** column:
 
 ![Usage dashboard with the E2E Tok/s daily activity bar chart and both throughput overview cards](../assets/readme/usage-dashboard-speed.png)
 

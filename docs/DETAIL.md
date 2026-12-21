@@ -31,8 +31,9 @@ while you chat.
   saved.
 - **Usage dashboard page** — open it from the sidebar panel list or the
   quota-metrics group in the sidebar card or composer popover. Filter by account
-  and range, switch the daily chart between tokens, cost, energy, requests and
-  two throughput views (end-to-end tok/s and decode TPS), and review the
+  and range (the page opens on the 7-day range by default), switch the daily
+  chart between tokens, cost, energy, requests and two throughput views
+  (end-to-end tok/s and decode TPS), and review the
   median end-to-end tok/s and median decode TPS overview cards (each with
   peak/low), usage by model, live account quotas and recent requests with
   per-request end-to-end tok/s. Usage by model and Live Accounts each span the
@@ -63,11 +64,15 @@ Throughput is reported two ways, both aggregated as the median across requests:
   and streamed tool-call arguments count as output because they come from the
   provider's stream.
 
-Every daily-activity chart uses the same plain bar chart, regardless of
-metric. The throughput views (end-to-end tok/s and decode TPS) plot each day's
-median request rate as the bar height; hovering a bar shows that day's peak,
-median and low. Decode samples and end-to-end samples are bucketed
-independently, so a day without streamed requests shows no decode bar.
+Tokens, cost, energy and requests use the plain daily-activity bar chart. The
+throughput views (end-to-end tok/s and decode TPS) instead stack each day's low,
+median and peak request rates into one range bar — peak at the top, median in
+the middle, low at the base — scaled so the top of the bar is that day's peak
+in tok/s. When the bars are wide enough (7- and 30-day views), the three values
+are printed inside each bar, top-aligned to their bands; narrower views such as
+90 days rely on the hover tooltip, which always shows that day's peak, median
+and low. Decode samples and end-to-end samples are bucketed independently, so a
+day without streamed requests shows no decode bar.
 
 Requests recorded without a positive end-to-end duration or with no output
 tokens are left out of the end-to-end medians, peaks and lows. Decode TPS also

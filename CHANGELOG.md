@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The Usage dashboard's throughput charts (**E2E Tok/s** and **TPS (decode)**)
+  now stack each day's low, median and peak into one range bar instead of
+  plotting the median alone. The three values are printed inside each bar,
+  top-aligned to their bands, when the bars are wide enough (7- and 30-day
+  views); the hover tooltip still lists them for every range.
+- The Usage dashboard now opens on the **7-day** range by default.
+
 ## [0.4.0] - 2026-12-21
 
 ### Added
