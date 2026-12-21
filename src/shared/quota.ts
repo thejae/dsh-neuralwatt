@@ -128,6 +128,114 @@ export function normalizeQuota(raw: unknown, fetchedAt = Date.now()): QuotaSnaps
   }
 }
 
+function normalizeCachedTotals(value: unknown): QuotaUsageTotals | undefined {
+  const raw = obj(value)
+  if (!raw) return undefined
+  return {
+    costUsd: num(raw.costUsd) ?? 0,
+    requests: num(raw.requests) ?? 0,
+    tokens: num(raw.tokens) ?? 0,
+    energyKwh: num(raw.energyKwh) ?? 0,
+  }
+}
+
+function normalizeCachedAllowance(value: unknown): QuotaKeyAllowance | null {
+  const raw = obj(value)
+  if (!raw) return null
+  const limitUsd = num(raw.limitUsd)
+  if (limitUsd === null) return null
+  return {
+    limitUsd,
+    period: str(raw.period) ?? 'monthly',
+    spentUsd: num(raw.spentUsd) ?? 0,
+    remainingUsd: num(raw.remainingUsd) ?? 0,
+    blocked: bool(raw.blocked) === true,
+  }
+}
+
+/**
+ * Validate a `QuotaSnapshot` read back from the host's on-disk cache. The
+ * cache stores the already-normalized camelCase shape, so this mirrors
+ * `normalizeQuota`'s defensiveness without expecting snake_case API fields.
+ * Returns null for anything unusable, including snapshots with no metrics.
+ */
+export function normalizeCachedQuota(value: unknown): QuotaSnapshot | null {
+  const root = obj(value)
+  if (!root) return null
+  const fetchedAt = num(root.fetchedAt)
+  if (fetchedAt === null || fetchedAt <= 0) return null
+
+  const balanceRaw = obj(root.balance)
+  const balance: QuotaSnapshot['balance'] = balanceRaw
+    ? {
+        creditsRemainingUsd: num(balanceRaw.creditsRemainingUsd) ?? 0,
+        totalCreditsUsd: num(balanceRaw.totalCreditsUsd) ?? 0,
+        creditsUsedUsd: num(balanceRaw.creditsUsedUsd) ?? 0,
+        accountingMethod: str(balanceRaw.accountingMethod) ?? undefined,
+      }
+    : null
+
+  const usageRaw = obj(root.usage)
+  let usage: QuotaSnapshot['usage'] = null
+  if (usageRaw) {
+    const lifetime = normalizeCachedTotals(usageRaw.lifetime)
+    const currentMonth = normalizeCachedTotals(usageRaw.currentMonth)
+    usage = {
+      ...(lifetime ? { lifetime } : {}),
+      ...(currentMonth ? { currentMonth } : {}),
+    }
+  }
+
+  const subscriptionRaw = obj(root.subscription)
+  const subscription: QuotaSubscription | null = subscriptionRaw
+    ? {
+        plan: str(subscriptionRaw.plan) ?? 'unknown',
+        status: str(subscriptionRaw.status) ?? 'unknown',
+        billingInterval: str(subscriptionRaw.billingInterval),
+        currentPeriodStart: str(subscriptionRaw.currentPeriodStart),
+        currentPeriodEnd: str(subscriptionRaw.currentPeriodEnd),
+        autoRenew: bool(subscriptionRaw.autoRenew),
+        kwhIncluded: num(subscriptionRaw.kwhIncluded),
+        kwhUsed: num(subscriptionRaw.kwhUsed),
+        kwhRemaining: num(subscriptionRaw.kwhRemaining),
+        inOverage: bool(subscriptionRaw.inOverage),
+      }
+    : null
+
+  const freeRaw = obj(root.dailyFreeEnergy)
+  let dailyFreeEnergy: QuotaDailyFree | null = null
+  if (freeRaw) {
+    const kwhIncluded = num(freeRaw.kwhIncluded)
+    const kwhUsed = num(freeRaw.kwhUsed)
+    if (kwhIncluded !== null || kwhUsed !== null) {
+      dailyFreeEnergy = {
+        kwhIncluded: kwhIncluded ?? 0,
+        kwhUsed: kwhUsed ?? 0,
+        kwhRemaining: num(freeRaw.kwhRemaining) ?? Math.max(0, (kwhIncluded ?? 0) - (kwhUsed ?? 0)),
+        resetAt: str(freeRaw.resetAt),
+        modelLabels: strList(freeRaw.modelLabels),
+      }
+    }
+  }
+
+  const keyRaw = obj(root.key)
+  const key: QuotaSnapshot['key'] = keyRaw
+    ? { name: str(keyRaw.name), allowance: normalizeCachedAllowance(keyRaw.allowance) }
+    : null
+
+  const snapshot: QuotaSnapshot = {
+    fetchedAt,
+    snapshotAt: str(root.snapshotAt) ?? undefined,
+    balance,
+    usage,
+    subscription,
+    dailyFreeEnergy,
+    key,
+    rateLimitTier: str(root.rateLimitTier),
+  }
+  return quotaMetrics(snapshot).length > 0 ? snapshot : null
+}
+
 export function usageTone(usedPercent: number | null): UsageTone {
   if (usedPercent === null) return 'unknown'
   if (usedPercent >= 100) return 'exhausted'

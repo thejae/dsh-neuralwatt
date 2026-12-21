@@ -42,7 +42,8 @@ export function ComposerUsage(props: ComposerUsageInjected) {
 
   if (!account) {
     return (
-      <div className="nw-root" data-nw-scheme={scheme} data-nw-theme={config.theme}>
+      <div className="nw-root" data-nw-scheme={scheme} data-nw-theme={config.theme}
+        data-nw-bars={config.barberShopBars ? 'hatched' : undefined}>
         <button
           ref={anchorRef} type="button" className="nw-pill" data-tone="unknown" aria-haspopup="dialog" aria-expanded={open}
           onClick={() => setOpen(value => !value)}
@@ -52,7 +53,8 @@ export function ComposerUsage(props: ComposerUsageInjected) {
           <span className="nw-pill__label">{t('pillSetup')}</span>
         </button>
         {open ? (
-          <Popover anchor={anchorRef.current} onClose={close} label={t('quotaTitle')} scheme={scheme} theme={config.theme}>
+          <Popover anchor={anchorRef.current} onClose={close} label={t('quotaTitle')} scheme={scheme} theme={config.theme}
+            barberShopBars={config.barberShopBars}>
             <div className="nw-pop__head">
               <span className="nw-brand__mark"><NeuralwattMark size={15} /></span>
               <span className="nw-pop__title">{t('quotaTitle')}</span>
@@ -84,7 +86,8 @@ export function ComposerUsage(props: ComposerUsageInjected) {
 
   const aria = t('pillAria', { percent: pct === null ? t('noQuota') : formatPercent(pct) })
   return (
-    <div className="nw-root" data-nw-scheme={scheme} data-nw-theme={config.theme}>
+    <div className="nw-root" data-nw-scheme={scheme} data-nw-theme={config.theme}
+      data-nw-bars={config.barberShopBars ? 'hatched' : undefined}>
       <button
         ref={anchorRef} type="button" className="nw-pill" data-tone={tone} aria-haspopup="dialog" aria-expanded={open}
         onClick={() => { setPinError(null); setOpen(value => !value) }} aria-label={aria} title={aria}
@@ -95,7 +98,8 @@ export function ComposerUsage(props: ComposerUsageInjected) {
         <span className="nw-pill__pct">{pct === null ? '—' : formatPercent(pct)}</span>
       </button>
       {open ? (
-        <Popover anchor={anchorRef.current} onClose={close} label={t('quotaTitle')} scheme={scheme} theme={config.theme}>
+        <Popover anchor={anchorRef.current} onClose={close} label={t('quotaTitle')} scheme={scheme} theme={config.theme}
+          barberShopBars={config.barberShopBars}>
           <QuotaPopoverBody
             account={account}
             accounts={state.accounts}
@@ -105,7 +109,7 @@ export function ComposerUsage(props: ComposerUsageInjected) {
             refreshing={refreshing}
             t={t}
             now={now}
-            avgTokensPerSecond={state.analytics.totals.avgTokensPerSecond}
+            decodeTokensPerSecond={state.analytics.totals.medianDecodeTokensPerSecond}
             onPin={(accountId) => { void pin(accountId) }}
             onRefresh={() => { void refresh() }}
             onOpenDashboard={() => { close(); client.openPage() }}

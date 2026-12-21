@@ -7,11 +7,12 @@ import {
   DISPLAY_NAME, PROVIDER_ID, type ModelInfo, type NeuralwattConfig, type UsageRecord,
 } from '../shared/types.ts'
 import { estimateCostUsd } from '../shared/quota.ts'
-import { buildChatPayload, ChatStreamDecoder, decodeCompleteResponse, SseParser, type AttachmentsLike, type EnergyAccounting, type TokenAccounting } from './chat.ts'
+import { buildChatPayload, ChatStreamDecoder, decodeCompleteResponse, normalizeEnergy, SseParser, type AttachmentsLike, type EnergyAccounting, type TokenAccounting } from './chat.ts'
 import { errorMessage, type HttpTransport } from './http.ts'
 import type { AccountService } from './accounts.ts'
 import type { ModelCatalog } from './catalog.ts'
 import type { UsageLedger } from './usage.ts'
+import { EnergyReconciler } from './energy-reconcile.ts'
 
 const RETRYABLE_CODES = ['EMPTY_RESPONSE', 'INVALID_TOOL_ARGUMENTS', 'RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'MALFORMED_RESPONSE'] as const
 const WS_PROBE_BACKOFF_MS = 5 * 60_000
@@ -46,19 +47,45 @@ interface AttemptContext {
   model: ModelInfo | undefined
   config: NeuralwattConfig
   signal: AbortSignal
+  telemetry?: Telemetry
 }
 
 class WsUnsupportedError extends Error {}
-interface Telemetry { usage?: TokenAccounting; energy?: EnergyAccounting; telemetry?: { finishReason?: string } }
+interface RequestTiming {
+  /** When the HTTP request (or WebSocket payload) was sent. */
+  sentAt?: number
+  /** When the first generated token arrived (reasoning, text or tool-call delta). */
+  firstTokenAt?: number
+  /** When the last generated token arrived. */
+  lastTokenAt?: number
+  /** When the response finished, used when nothing was streamed. */
+  completedAt?: number
+}
+interface Telemetry {
+  usage?: TokenAccounting
+  energy?: EnergyAccounting
+  telemetry?: { finishReason?: string }
+  timing?: RequestTiming
+  /** Neuralwatt's per-request identifier, used to reconcile missing stream energy. */
+  requestId?: string
+}
 
 export class NeuralwattAdapter extends LlmAdapter {
   private readonly now: () => number
   private readonly wsUnsupportedUntil = new Map<string, number>()
-  private lastTelemetry: Telemetry = {}
+  private readonly energyReconciler: EnergyReconciler
 
   constructor(private readonly options: NeuralwattAdapterOptions) {
     super()
     this.now = options.now ?? Date.now
+    this.energyReconciler = new EnergyReconciler({
+      http: options.http, usage: options.usage, onEnergy: options.onUsage, now: this.now,
+    })
+  }
+
+  /** Stop background energy reconciliation. */
+  dispose(): void {
+    this.energyReconciler.dispose()
   }
 
   override providerInfo(provider: string): { id: string; name: string } {
@@ -199,7 +226,7 @@ export class NeuralwattAdapter extends LlmAdapter {
             yield chunk
           }
           // The attempt succeeded: collect telemetry recorded during the stream.
-          const telemetry = this.lastTelemetry
+          const telemetry = ctx.telemetry ?? {}
           const usage = telemetry.usage
           this.recordUsage(ctx, telemetry, started)
           if (sessionId) this.options.accounts.bindSession(sessionId, accountId)
@@ -241,10 +268,24 @@ export class NeuralwattAdapter extends LlmAdapter {
     const now = this.now()
     const usage = telemetry.usage
     const energy = telemetry.energy
+    const timing = telemetry.timing
     const inputTokens = usage?.inputTokens ?? 0
     const outputTokens = usage?.outputTokens ?? 0
     const cachedTokens = usage?.cachedTokens ?? 0
     const cost = ctx.model ? estimateCostUsd(ctx.model.pricing, { inputTokens, cachedTokens, outputTokens }) : null
+    // End-to-end throughput uses the whole time from sending the request to the
+    // last generated token, so time to first token and inter-token pauses count.
+    const sentAt = timing?.sentAt
+    const ttftMs = sentAt !== undefined && timing?.firstTokenAt !== undefined
+      ? Math.max(0, timing.firstTokenAt - sentAt) : undefined
+    // Decode throughput (TPS) excludes everything before the first token and
+    // after the last one: only the window between the first and last chunk.
+    const decodeMs = timing?.firstTokenAt !== undefined && timing?.lastTokenAt !== undefined
+      ? Math.max(0, timing.lastTokenAt - timing.firstTokenAt) : undefined
+    const finishedAt = timing?.lastTokenAt ?? timing?.completedAt
+    const durationMs = sentAt !== undefined && finishedAt !== undefined
+      ? Math.max(0, finishedAt - sentAt)
+      : Math.max(0, now - startedAt)
     const record: UsageRecord = {
       at: now, accountId: ctx.accountId, accountName: ctx.accountName, model: ctx.model?.id ?? String(ctx.payload.model),
       requestedModel: String(ctx.payload.model), inputTokens, outputTokens, cachedTokens,
@@ -252,10 +293,19 @@ export class NeuralwattAdapter extends LlmAdapter {
       ...(energy?.energyKwh !== undefined ? { energyKwh: energy.energyKwh } : {}),
       ...(energy?.energyJoules !== undefined ? { energyJoules: energy.energyJoules } : {}),
       ...(cost !== null ? { costUsd: cost } : {}),
-      durationMs: Math.max(0, now - startedAt),
+      durationMs,
+      ...(ttftMs !== undefined ? { ttftMs } : {}),
+      ...(decodeMs !== undefined && decodeMs > 0 ? { decodeMs } : {}),
       ...(telemetry.telemetry?.finishReason ? { finishReason: telemetry.telemetry.finishReason } : {}),
     }
     this.options.usage.record(record)
+    if (energy?.energyKwh === undefined && energy?.energyJoules === undefined
+      && telemetry.requestId && typeof this.options.usage.addEnergy === 'function') {
+      this.energyReconciler.track({
+        requestId: telemetry.requestId, key: ctx.key, accountId: ctx.accountId,
+        baseURL: ctx.config.baseURL, proxyURL: ctx.config.proxyURL, record,
+      })
+    }
   }
 
   /** One account attempt. Yields content/usage/finish chunks; throws typed LlmErrors. */
@@ -301,9 +351,12 @@ export class NeuralwattAdapter extends LlmAdapter {
 
   private async *streamHttp(ctx: AttemptContext, url: string, started: number): AsyncGenerator<StreamChunk> {
     const telemetry: Telemetry = {}
-    this.lastTelemetry = telemetry
+    const timing: RequestTiming = {}
+    telemetry.timing = timing
+    ctx.telemetry = telemetry
     let response: Response
     try {
+      timing.sentAt = this.now()
       response = await this.options.http.fetch(url, {
         method: 'POST',
         headers: {
@@ -317,6 +370,8 @@ export class NeuralwattAdapter extends LlmAdapter {
       throw new LlmError(`Neuralwatt request failed: ${errorMessage(error)}`, 'TRANSPORT', { cause: error })
     }
     if (!response.ok) throw await httpError(response)
+    const requestId = response.headers.get('x-request-id')?.trim()
+    if (requestId) telemetry.requestId = requestId
     const contentType = response.headers.get('content-type') ?? ''
     if (contentType.includes('application/json')) {
       const json = await response.json().catch(() => { throw new LlmError('Neuralwatt returned invalid JSON', 'MALFORMED_RESPONSE') })
@@ -324,6 +379,7 @@ export class NeuralwattAdapter extends LlmAdapter {
         throw gatewayError((json as Record<string, unknown>).error)
       }
       const { chunks, decoder } = decodeCompleteResponse(json)
+      timing.completedAt = this.now()
       telemetry.usage = decoder.getUsage() ?? undefined
       telemetry.energy = decoder.getEnergy() ?? undefined
       telemetry.telemetry = { finishReason: decoder.getFinishReason() ?? 'stop' }
@@ -334,10 +390,19 @@ export class NeuralwattAdapter extends LlmAdapter {
     if (!body) throw new LlmError('Neuralwatt returned an empty response body', 'EMPTY_RESPONSE')
     const reader = body.getReader()
     const textDecoder = new TextDecoder()
-    const parser = new SseParser()
+    // Neuralwatt streams energy as an SSE comment (`: energy {...}`) before
+    // [DONE], rather than as a top-level field on a data chunk.
+    let commentEnergy: EnergyAccounting | undefined
+    const parser = new SseParser(comment => {
+      if (!comment.startsWith('energy ')) return
+      try {
+        const energy = normalizeEnergy(JSON.parse(comment.slice('energy '.length)))
+        if (energy) commentEnergy = energy
+      } catch { /* malformed telemetry comments must not break the response */ }
+    })
     const decoder = new ChatStreamDecoder()
     let finished = false
-    let firstTokenAt: number | undefined
+    const clock = this.now
     const handlePayload = function* (payload: string): Generator<StreamChunk> {
       const trimmed = payload.trim()
       if (trimmed.length === 0) return
@@ -348,7 +413,9 @@ export class NeuralwattAdapter extends LlmAdapter {
         throw gatewayError((json as Record<string, unknown>).error)
       }
       const chunks = decoder.push(json)
-      if (firstTokenAt === undefined && chunks.some(c => c.type === 'text-delta' || c.type === 'reasoning-delta' || c.type === 'tool-call-delta')) firstTokenAt = Date.now()
+      // Timestamp generated tokens when they arrive from the provider, before
+      // the decoder buffers them (tool-call arguments are emitted at finish).
+      if (carriesGeneratedToken(json)) markGeneratedToken(timing, clock())
       yield* chunks
     }
     try {
@@ -362,8 +429,9 @@ export class NeuralwattAdapter extends LlmAdapter {
         for (const payload of parser.push(textDecoder.decode())) yield* handlePayload(payload)
         for (const payload of parser.flush()) yield* handlePayload(payload)
       }
+      timing.completedAt = this.now()
       telemetry.usage = decoder.getUsage() ?? undefined
-      telemetry.energy = decoder.getEnergy() ?? undefined
+      telemetry.energy = commentEnergy ?? decoder.getEnergy() ?? undefined
       telemetry.telemetry = { finishReason: decoder.getFinishReason() ?? 'stop' }
       for (const chunk of decoder.finish()) yield chunk
     } finally {
@@ -380,7 +448,9 @@ export class NeuralwattAdapter extends LlmAdapter {
   private async *streamWebSocket(ctx: AttemptContext, httpUrl: string): AsyncGenerator<StreamChunk> {
     const wsUrl = httpUrl.replace(/^http/i, 'ws')
     const telemetry: Telemetry = {}
-    this.lastTelemetry = telemetry
+    const timing: RequestTiming = {}
+    telemetry.timing = timing
+    ctx.telemetry = telemetry
     const ws = new WebSocket(wsUrl, {
       headers: { Authorization: `Bearer ${ctx.key}`, 'User-Agent': 'dsh-neuralwatt' },
       ...(ctx.config.proxyURL ? { dispatcher: this.options.http.dispatcherFor(ctx.config.proxyURL) } : {}),
@@ -393,7 +463,14 @@ export class NeuralwattAdapter extends LlmAdapter {
     const queue: StreamChunk[] = []
     let wake: (() => void) | undefined
     const notify = () => { const w = wake; wake = undefined; w?.() }
-    ws.addEventListener('open', () => { opened = true; try { ws.send(JSON.stringify(ctx.payload)) } catch (error) { failed = error; ws.close() } notify() })
+    ws.addEventListener('open', () => {
+      opened = true
+      try {
+        timing.sentAt = this.now()
+        ws.send(JSON.stringify(ctx.payload))
+      } catch (error) { failed = error; ws.close() }
+      notify()
+    })
     ws.addEventListener('message', (event) => {
       try {
         const data = event.data
@@ -406,6 +483,7 @@ export class NeuralwattAdapter extends LlmAdapter {
           if (!trimmed || trimmed === '[DONE]') continue
           const json = JSON.parse(trimmed)
           if (json && typeof json === 'object' && 'error' in json && json.error) { failed = gatewayError(json.error); ws.close(); break }
+          if (carriesGeneratedToken(json)) markGeneratedToken(timing, this.now())
           queue.push(...decoder.push(json))
         }
       } catch (error) { failed = error; try { ws.close() } catch {} }
@@ -434,11 +512,36 @@ export class NeuralwattAdapter extends LlmAdapter {
       await new Promise<void>(resolve => { wake = resolve; const timer = setTimeout(resolve, 200); timer.unref?.() })
     }
     if (!gotAny) throw new WsUnsupportedError('websocket closed without a response')
+    timing.completedAt = this.now()
     telemetry.usage = decoder.getUsage() ?? undefined
     telemetry.energy = decoder.getEnergy() ?? undefined
     telemetry.telemetry = { finishReason: decoder.getFinishReason() ?? 'stop' }
     for (const chunk of decoder.finish()) yield chunk
   }
+}
+
+function markGeneratedToken(timing: RequestTiming, at: number): void {
+  if (timing.firstTokenAt === undefined) timing.firstTokenAt = at
+  timing.lastTokenAt = at
+}
+
+/** Whether a streamed JSON payload carries part of the generated answer. */
+function carriesGeneratedToken(json: unknown): boolean {
+  if (!json || typeof json !== 'object') return false
+  const choices = (json as { choices?: unknown }).choices
+  if (!Array.isArray(choices)) return false
+  for (const choice of choices) {
+    if (!choice || typeof choice !== 'object') continue
+    const delta = (choice as { delta?: unknown }).delta
+    if (!delta || typeof delta !== 'object') continue
+    const d = delta as Record<string, unknown>
+    if (typeof d.content === 'string' && d.content.length > 0) return true
+    if (typeof d.reasoning_content === 'string' && d.reasoning_content.length > 0) return true
+    if (typeof d.reasoning === 'string' && d.reasoning.length > 0) return true
+    if (Array.isArray(d.tool_calls) && d.tool_calls.length > 0) return true
+    if (d.function_call !== undefined && d.function_call !== null) return true
+  }
+  return false
 }
 
 function effortName(effort: string): string {

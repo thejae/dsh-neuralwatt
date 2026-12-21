@@ -55,6 +55,11 @@ Manage the provider and the account pool.
     Neuralwatt model.
   - **Always** — show the pill in every chat.
   - **Off** — never show it.
+- **Usage bars → Barber-shop hatch** (on by default): fills the unfilled
+  track of quota, usage, cost-share and composer-pill bars with Neuralwatt's
+  diagonal stripes, outlined by a subtle inner edge. The hatch follows the
+  active interface theme and light/dark scheme; turn it off for plain fill
+  tracks.
 - **Show sidebar usage card** toggles the Quota / Trend card above Settings.
   The plugin's usage dashboard page stays available from the sidebar panel list
   and by clicking the **Credits** row in the sidebar card or composer popover.
@@ -66,7 +71,6 @@ Every default can be overridden:
 | Group | Setting | Default |
 | --- | --- | --- |
 | Connection | Neuralwatt gateway URL | `https://api.neuralwatt.com/v1` |
-| Connection | Transport | `WebSocket` (probe, falls back to `HTTP (SSE)`) |
 | Connection | Proxy address (HTTP, HTTPS or SOCKS5) | empty (direct) |
 | Cache and timeouts | Catalogue cache (minutes) | `60` |
 | Cache and timeouts | Stream idle timeout (ms) | `300000` |
@@ -112,12 +116,20 @@ cap. The plugin shows **used percentages** of:
 
 Tone thresholds: below 60% normal, 60–79% elevated, 80–99% near limit, 100%
 reached. The pill displays the primary resource in the order period → daily →
-credits → key. Quota is refreshed at most every 30 seconds per account and
-again after each request. Account routing uses the remaining headroom from the
-same snapshot.
+credits → key. Quota is refreshed at most every 60 seconds per account and
+again after each request. Requests to `/v1/quota` are paced to at most one per
+1.1 seconds across all accounts; failed refreshes retry after 15 seconds,
+doubling up to a two-minute cap (or longer when the gateway sends
+`Retry-After`). Account routing uses the remaining headroom from the same
+snapshot.
 
 `GET /v1/quota` is cached by Neuralwatt for up to 30 seconds, so freshly
 updated figures can lag a few seconds behind the dashboard.
+
+Transient quota failures (such as a one-off HTTP 429) keep the previous
+snapshot and stay hidden. The **Quota refresh failed** alert only appears after
+five consecutive failures for the same account and clears after the next
+successful refresh.
 
 ## Retry and transport
 
@@ -126,12 +138,10 @@ updated figures can lag a few seconds behind the dashboard.
   `TRANSPORT`, `MALFORMED_RESPONSE`) with the configured retry count and max
   backoff. **Always** retries every failure. The retry is executed by DSH's
   retry service when it is mounted in the profile.
-- **HTTP (SSE)** is the documented Neuralwatt transport and works everywhere.
-- **WebSocket** is the requested default. Neuralwatt Cloud currently documents
-  HTTP SSE only; the adapter probes a WebSocket upgrade of the
-  chat-completions endpoint, then transparently falls back to HTTP SSE and
-  remembers that the gateway does not upgrade for five minutes per
-  endpoint/proxy. Streaming still works either way.
+- **HTTP (SSE)** is the Neuralwatt transport and is used for every request.
+- **WebSocket** is implemented but its **Transport** selector is hidden for now
+  until Neuralwatt makes it available. Neuralwatt Cloud currently documents
+  HTTP SSE only, so previously saved WebSocket choices resolve to HTTP SSE.
 
 ## Already have a `neuralwatt` provider under `llm-pi-ai`?
 
@@ -170,7 +180,8 @@ To set the default model explicitly:
 
 - API keys are stored via `ctx.credentials`; the client only receives a masked
   hint. Keys are never written into plugin config.
-- The usage ledger (`usage.json`) and catalogue cache (`catalog.json`) live in
+- The usage ledger (`usage.json`), catalogue cache (`catalog.json`) and last
+  successful quota snapshots (`quota.json`, no credentials) live in
   `$DSH_HOME/cache/dsh-neuralwatt/`.
 - The ledger keeps the last 20,000 completed requests: timestamp, account
   name/id, model, token counts, energy, estimated cost and timings. It contains

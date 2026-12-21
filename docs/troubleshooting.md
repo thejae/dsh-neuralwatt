@@ -78,7 +78,7 @@ missing.
 | `Could not reach Neuralwatt to verify the API key` | Network, DNS, TLS or proxy problem. Check the proxy field under Advanced; the gateway URL must be reachable from the Host. |
 | `has no API key configured` | The credential reference could not be resolved. Add or replace the account's key, or check the environment variable named by the reference. |
 | `no enabled account` | Enable at least one account in Overview, or add an account. |
-| `Quota refresh failed` | The account's `/v1/quota` call failed (auth, rate limit or network). The previous snapshot stays visible where available. |
+| `Quota refresh failed` | The account's `/v1/quota` call failed (auth, rate limit or network) five times in a row. Transient failures stay hidden while the previous snapshot remains visible. Retries back off automatically, so a persistent problem can take a few minutes to surface. |
 | `Provider route not registered` | Another plugin already owns the `neuralwatt` route. See [Legacy `neuralwatt` provider](#legacy-neuralwatt-provider). |
 
 Keys are masked in the UI (`sk-…7Kq2`); the complete value never leaves the
@@ -95,13 +95,12 @@ Host.
 - Usage analytics are local: they include requests routed through this plugin
   after installation, not earlier traffic from other clients.
 
-## WebSocket or transport problems
+## Transport or proxy problems
 
-Neuralwatt Cloud documents HTTP SSE for chat completions. The **WebSocket**
-transport (default) probes an upgrade once, falls back to HTTP SSE
-automatically and remembers the probe for five minutes per endpoint/proxy. If
-you want to skip the probe, choose **HTTP (SSE)** under Advanced → Connection →
-Transport.
+Neuralwatt Cloud serves chat completions over HTTP SSE, so the plugin streams
+over HTTP SSE for every request. The **Transport** selector is hidden for now
+until Neuralwatt supports WebSocket; a WebSocket choice saved by an older
+version resolves to HTTP.
 
 Proxy addresses must use `http://`, `https://` or `socks5://` and must not
 contain a path or query. Leave the proxy empty for a direct connection.
@@ -109,6 +108,8 @@ contain a path or query. Leave the proxy empty for a direct connection.
 ## Where is my data?
 
 - `$DSH_HOME/cache/dsh-neuralwatt/catalog.json` — cached model catalogue
+- `$DSH_HOME/cache/dsh-neuralwatt/quota.json` — last successful quota snapshot
+  per account (no credentials); shown dimmed in the sidebar until refreshed
 - `$DSH_HOME/cache/dsh-neuralwatt/usage.json` — local usage ledger (last 20,000
   requests, no prompts or completions)
 - DSH credential store — API keys (`DSH_NEURALWATT_ACCOUNT_<id>`)

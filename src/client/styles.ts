@@ -20,6 +20,9 @@ export const PLUGIN_CSS = `
   --nw-border: rgba(8, 26, 23, 0.12);
   --nw-border-strong: rgba(8, 26, 23, 0.3);
   --nw-track: rgba(8, 26, 23, 0.08);
+  --nw-bar-hatch: rgba(8, 26, 23, 0.12);
+  --nw-bar-hatch-gap: rgba(8, 26, 23, 0.035);
+  --nw-bar-edge: rgba(8, 26, 23, 0.22);
   --nw-good: #3f7a52;
   --nw-warn: #b9781a;
   --nw-bad: #c0432b;
@@ -49,6 +52,9 @@ export const PLUGIN_CSS = `
   --nw-border: hsla(50, 60%, 98%, 0.14);
   --nw-border-strong: hsla(50, 60%, 98%, 0.34);
   --nw-track: hsla(50, 60%, 98%, 0.1);
+  --nw-bar-hatch: hsla(50, 60%, 98%, 0.16);
+  --nw-bar-hatch-gap: hsla(50, 60%, 98%, 0.05);
+  --nw-bar-edge: hsla(50, 60%, 98%, 0.22);
   --nw-good: #8fcb8f;
   --nw-warn: #f2a64a;
   --nw-bad: #f08a70;
@@ -71,11 +77,18 @@ export const PLUGIN_CSS = `
   --nw-border: var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.12));
   --nw-border-strong: var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.3));
   --nw-track: var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.12));
+  --nw-bar-hatch: color-mix(in srgb, var(--nw-fg) 16%, transparent);
+  --nw-bar-hatch-gap: color-mix(in srgb, var(--nw-fg) 5%, transparent);
+  --nw-bar-edge: color-mix(in srgb, var(--nw-fg) 22%, transparent);
   --nw-good: var(--dsw-alias-state-success-primary, #3fb950);
   --nw-warn: var(--dsw-alias-state-warn-primary, #d29922);
   --nw-bad: var(--dsw-alias-state-error-primary, #f85149);
   --nw-info: var(--dsw-alias-brand-primary, #4d6bfe);
   --nw-shadow: 0 18px 44px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+.nw-root[data-nw-theme="harness"][data-nw-scheme="light"] {
+  --nw-bar-hatch: color-mix(in srgb, var(--nw-fg) 12%, transparent);
+  --nw-bar-hatch-gap: color-mix(in srgb, var(--nw-fg) 3.5%, transparent);
 }
 .nw-root[data-nw-theme="harness"] .nw-brand__mark,
 .nw-root[data-nw-theme="harness"] .nw-page__mark {
@@ -84,7 +97,9 @@ export const PLUGIN_CSS = `
   border: 1px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.12));
 }
 .nw-root *, .nw-root *::before, .nw-root *::after { box-sizing: border-box; }
-.nw-root button { font: inherit; color: inherit; cursor: pointer; }
+/* :where keeps this base rule below button-variant classes in specificity, so
+   the primary button's contrast colour is not overridden by inherited text. */
+.nw-root :where(button) { font: inherit; color: inherit; cursor: pointer; }
 .nw-root button:disabled { cursor: not-allowed; opacity: 0.5; }
 .nw-root input, .nw-root select { font: inherit; color: inherit; }
 .nw-root :focus-visible { outline: 2px solid var(--nw-accent); outline-offset: 2px; }
@@ -167,6 +182,14 @@ export const PLUGIN_CSS = `
 .nw-bar__fill[data-tone="high"], .nw-bar__fill[data-tone="exhausted"] { background: var(--nw-bad); }
 .nw-bar__fill[data-tone="unknown"] { background: var(--nw-fg3); }
 .nw-bar--lg { height: 8px; }
+/* Grid rows stretch their metrics to equal height; keep the bar itself at its standard thickness. */
+.nw-quota-row > .nw-bar { flex: 0 0 auto; }
+/* Opt-in barber-shop hatch on unfilled usage tracks, matching Neuralwatt's pricing bars. */
+.nw-root[data-nw-bars="hatched"] .nw-bar,
+.nw-root[data-nw-bars="hatched"] .nw-pill__track {
+  background: repeating-linear-gradient(135deg, var(--nw-bar-hatch) 0 2px, var(--nw-bar-hatch-gap) 2px 7px);
+  box-shadow: inset 0 0 0 1px var(--nw-bar-edge);
+}
 
 /* Tabs / segmented */
 .nw-tabs { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; background: var(--nw-surface-2); border: 1px solid var(--nw-border); max-width: 100%; overflow-x: auto; }
@@ -192,7 +215,7 @@ export const PLUGIN_CSS = `
 
 /* Popover */
 .nw-pop-anchor { position: fixed; inset: 0; z-index: 2147483000; }
-.nw-pop { position: fixed; width: 340px; max-width: calc(100vw - 16px); max-height: min(72vh, 620px); overflow: auto; background: var(--nw-surface); border: 1px solid var(--nw-border); border-radius: 16px; box-shadow: var(--nw-shadow); padding: 16px; outline: none; scrollbar-width: thin; }
+.nw-pop { position: fixed; width: 340px; max-width: calc(100vw - 16px); max-height: min(72vh, 620px); overflow-x: hidden; overflow-y: auto; background: var(--nw-surface); border: 1px solid var(--nw-border); border-radius: 16px; box-shadow: var(--nw-shadow); padding: 16px; outline: none; scrollbar-width: thin; }
 .nw-pop__head { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; }
 .nw-pop__title { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
 .nw-pop__section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--nw-border); }
@@ -203,12 +226,19 @@ export const PLUGIN_CSS = `
 .nw-quota-row__right { display: inline-flex; align-items: baseline; gap: 8px; white-space: nowrap; }
 .nw-quota-row__pct { font-weight: 700; font-size: 12.5px; min-width: 38px; text-align: right; }
 .nw-quota-row__meta { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--nw-fg3); }
-.nw-quota-row--clickable { display: flex; flex-direction: column; gap: 5px; width: calc(100% + 16px); margin: 0 -8px 6px; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; text-align: left; font: inherit; color: inherit; cursor: pointer; transition: background 120ms ease; }
-.nw-quota-row--clickable:hover { background: var(--nw-surface-2); }
-.nw-quota-row--clickable:hover .nw-quota-row__label { color: var(--nw-accent-strong); }
-.nw-quota-row--clickable:active .nw-bar__fill { filter: brightness(0.92); }
+.nw-quota-view { transition: opacity 160ms ease; }
+.nw-quota-view--cached { opacity: 0.5; }
+.nw-sidebar__cache-note { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; color: var(--nw-fg3); font-size: 11.5px; line-height: 1.4; }
+.nw-quota-group { display: flex; flex-direction: column; }
+.nw-quota-group--clickable { width: calc(100% + 16px); margin: -8px -8px -5px; padding: 8px 8px 6px; border: 0; border-radius: 10px; background: transparent; text-align: left; font: inherit; color: inherit; cursor: pointer; transition: background 120ms ease; }
+.nw-quota-group--clickable > .nw-quota-row { margin-bottom: 11px; }
+.nw-quota-group--clickable > .nw-quota-row:last-child { margin-bottom: 0; }
+.nw-quota-group--clickable:hover { background: var(--nw-surface-2); }
+.nw-quota-group--clickable:hover .nw-quota-row__label { color: var(--nw-accent-strong); }
+.nw-quota-group--clickable:active .nw-bar__fill { filter: brightness(0.92); }
+.nw-quota-group--clickable:focus-visible { outline: 2px solid var(--nw-accent); outline-offset: 2px; }
 .nw-quota-row__chevron { color: var(--nw-fg3); opacity: 0.8; transition: transform 120ms ease, color 120ms ease; }
-.nw-quota-row--clickable:hover .nw-quota-row__chevron { color: var(--nw-accent-strong); opacity: 1; transform: translateX(1px); }
+.nw-quota-group--clickable:hover .nw-quota-row__chevron, .nw-quota-group--clickable:focus-visible .nw-quota-row__chevron { color: var(--nw-accent-strong); opacity: 1; transform: translateX(1px); }
 .nw-account-option { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 9px; border: 1px solid transparent; border-radius: 9px; background: transparent; text-align: left; transition: background 120ms ease, border-color 120ms ease; }
 .nw-account-option:hover { background: var(--nw-surface-2); }
 .nw-account-option[aria-pressed="true"] { background: var(--nw-accent-soft); border-color: color-mix(in srgb, var(--nw-accent) 35%, transparent); }
@@ -292,6 +322,9 @@ export const PLUGIN_CSS = `
 .nw-save-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0 0; position: sticky; bottom: 0; background: linear-gradient(to top, var(--nw-bg) 70%, transparent); z-index: 2; }
 .nw-preview-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--nw-surface-2); border: 1px solid var(--nw-border); }
 .nw-preview-box__label { font-size: 11.5px; font-weight: 600; color: var(--nw-fg3); }
+.nw-bars-preview__sample { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; max-width: 340px; }
+.nw-bars-preview__sample .nw-bar { width: 100%; }
+.nw-bars-preview__value { min-width: 30px; text-align: right; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* Interface theme selector (Appearance) */
 .nw-theme-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -351,15 +384,16 @@ export const PLUGIN_CSS = `
 /* Page */
 .nw-page { height: 100%; min-height: 0; display: flex; flex-direction: column; background: var(--nw-bg); color: var(--nw-fg); }
 .nw-page__scroller { flex: 1 1 auto; overflow: auto; min-height: 0; scrollbar-width: thin; }
-.nw-page__inner { max-width: 1180px; margin: 0 auto; padding: 26px 28px 40px; display: flex; flex-direction: column; gap: 18px; }
+.nw-page__inner { max-width: 1180px; margin: 0 auto; padding: 26px 28px 40px; display: flex; flex-direction: column; gap: 18px; container: nw-page / inline-size; }
 .nw-page__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .nw-page__lead { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
 .nw-page__mark { width: 40px; height: 40px; border-radius: 12px; background: #081a17; color: #e69274; display: inline-flex; align-items: center; justify-content: center; flex: none; border: 1px solid rgba(253, 252, 247, 0.08); }
 .nw-page__title { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: -0.025em; }
 .nw-page__sub { margin: 4px 0 0; color: var(--nw-fg2); font-size: 13px; }
 .nw-page__tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.nw-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.nw-kpi { padding: 13px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* Grow cards to share each line; balance keeps the wrapped rows from leaving an orphan. */
+.nw-kpis { display: flex; flex-wrap: wrap; flex-wrap: balance; gap: 10px; }
+.nw-kpi { flex: 1 1 140px; padding: 13px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .nw-kpi__label { font-size: 11px; font-weight: 600; color: var(--nw-fg3); letter-spacing: 0.03em; text-transform: uppercase; }
 .nw-kpi__value { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.25; overflow-wrap: anywhere; }
 .nw-kpi__meta { font-size: 11.5px; color: var(--nw-fg2); }
@@ -372,10 +406,6 @@ export const PLUGIN_CSS = `
 .nw-chart-legend { display: flex; align-items: center; gap: 14px; font-size: 11.5px; color: var(--nw-fg2); flex-wrap: wrap; }
 .nw-chart-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .nw-legend-swatch { width: 8px; height: 8px; border-radius: 2px; background: var(--nw-accent); }
-.nw-legend-swatch--peak { background: var(--nw-info); }
-.nw-legend-swatch--avg { background: var(--nw-accent); }
-.nw-legend-swatch--low { background: var(--nw-fg3); }
-.nw-two-col { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 .nw-table-wrap { overflow-x: auto; scrollbar-width: thin; margin: 0 -4px; }
 .nw-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .nw-table th { text-align: left; font-size: 10.5px; font-weight: 600; color: var(--nw-fg3); letter-spacing: 0.04em; text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid var(--nw-border); white-space: nowrap; }
@@ -403,6 +433,11 @@ export const PLUGIN_CSS = `
   .nw-trend-note { gap: 4px; font-size: 10.5px; }
 }
 
+/* With two columns, seven cards would leave a full-width orphan; stack instead. */
+@container nw-page (inline-size < 440px) {
+  .nw-kpis { display: grid; grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (max-width: 760px) {
   .nw-grid-2, .nw-grid-3, .nw-advanced__grid { grid-template-columns: minmax(0, 1fr); }
   .nw-add-form__row { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
@@ -410,7 +445,6 @@ export const PLUGIN_CSS = `
   .nw-theme-cards { grid-template-columns: minmax(0, 1fr); }
   .nw-models__split { grid-template-columns: minmax(0, 1fr); }
   .nw-models__list { max-height: 280px; }
-  .nw-two-col { grid-template-columns: minmax(0, 1fr); }
   .nw-price-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .nw-page__inner { padding: 18px 14px 32px; }
 }

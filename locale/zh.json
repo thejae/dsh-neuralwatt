@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Neuralwatt",
-    "description": "将 Neuralwatt 添加为模型提供商，提供按剩余额度自动路由的账号池、输入栏用量胶囊、侧边栏额度和趋势视图、按模型统计的详细用量面板，以及四个标签页的设置。Neuralwatt 公共网关通过 HTTP SSE 流式响应；WebSocket 选项在网关不接受升级时会自动回退到 SSE。花费数字基于标价估算。界面配色可以使用 Neuralwatt 配色，也可以跟随宿主原生主题。",
+    "description": "将 Neuralwatt 添加为模型提供商，提供按剩余额度自动路由的账号池、输入栏用量胶囊、侧边栏额度和趋势视图、按模型统计的详细用量面板，以及四个标签页的设置。Neuralwatt 公共网关通过 HTTP SSE 流式响应。花费数字基于标价估算。界面配色可以使用 Neuralwatt 配色，也可以跟随宿主原生主题。",
     "detail": "docs/DETAIL.md"
   }
 }

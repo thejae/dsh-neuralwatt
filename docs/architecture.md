@@ -99,15 +99,30 @@ authentication and respond with `{ "ok": true, "value": ... }` or
 | `/api/neuralwatt/models` | POST | `refresh`, `set-enabled`, `set-enabled-many`, `set-auto-enable` |
 | `/api/neuralwatt/quota` | POST | Force-refresh every enabled account's quota |
 
-The client store polls `/state` every 20 seconds while the page is visible and
-also refreshes after every action. `quota` snapshots are cached for 30 seconds
-per account on the Host.
+The client store polls `/state` every 60 seconds while the page is visible and
+also refreshes after every action. `quota` snapshots are cached for 60 seconds
+per account on the Host. `/state` reads never trigger an upstream quota call:
+the Host refreshes due quotas on its own schedule, paces every `/quota`
+request at least 1.1 seconds apart across all accounts, backs off exponentially
+after failures (honouring `Retry-After`), and only exposes `quotaError` after
+five consecutive failures for that account. Key verification reuses its
+snapshot when an account is added, so adding an account does not immediately
+request `/quota` twice.
+
+Successful quota snapshots are also written to disk (without credentials) and
+restored when the Host starts, before the first live refresh completes. Until a
+live refresh confirms an account's snapshot, `/state` marks it `quotaStale: true`
+and the sidebar shows those cached metrics dimmed with a refreshing note. While
+any enabled account is stale or has no snapshot yet, the client makes quick
+follow-up `/state` reads (every 1.5 seconds, at most 30) so fresh data replaces
+the cache as soon as the download finishes; normal polling then resumes.
 
 ## Stored data
 
 | Path | Contents |
 | --- | --- |
 | `$DSH_HOME/cache/dsh-neuralwatt/catalog.json` | Last good model catalogue (atoms are re-sanitised on load) |
+| `$DSH_HOME/cache/dsh-neuralwatt/quota.json` | Last successful quota snapshot per account, shown dimmed until a live refresh confirms it (no credentials) |
 | `$DSH_HOME/cache/dsh-neuralwatt/usage.json` | Up to 20,000 completed request summaries, no message text |
 | DSH credential store | API keys under `DSH_NEURALWATT_ACCOUNT_<id>` |
 | Profile `cordis.patch.yml` → `neuralwatt.config` | Accounts (name, id, credential reference, enabled), model visibility, theme and advanced settings |

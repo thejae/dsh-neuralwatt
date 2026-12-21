@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  normalizeQuota, parseModelCatalog, reconcileModelVisibility, summarizeQuota, estimateCostUsd, quotaMetrics,
+  normalizeCachedQuota, normalizeQuota, parseModelCatalog, reconcileModelVisibility, summarizeQuota, estimateCostUsd, quotaMetrics,
 } from '../src/shared/quota.ts'
-import { buildAnalytics, rangeStart, tokensPerSecond } from '../src/shared/analytics.ts'
+import { buildAnalytics, decodeTokensPerSecond, median, rangeStart, tokensPerSecond } from '../src/shared/analytics.ts'
 import { validateSettingsPatch, resolveConfig, assertBaseURL, assertProxyURL, applyModelVisibility, SettingsError } from '../src/shared/settings.ts'
 import { formatKwh, formatPercent, formatReset, formatTokPerSec, formatTokPerSecNumber, formatTokens, formatUsd } from '../src/shared/format.ts'
 import { makeConfig, sampleModel, sampleQuota } from './support/fixtures.ts'
@@ -60,6 +60,33 @@ describe('quota normalization', () => {
     expect(summary.primary.key).toBe('key')
     expect(summary.primary.usedPercent).toBeCloseTo(85)
     expect(summary.primary.tone).toBe('high')
+  })
+
+  it('round-trips cached snapshots and rejects unusable cache entries', () => {
+    const restored = normalizeCachedQuota(JSON.parse(JSON.stringify(sampleQuota)))
+    // Absent optional subscription fields come back as null, matching what a
+    // normalized live snapshot contains when it is written to disk.
+    expect(restored).toMatchObject(sampleQuota)
+    expect(restored!.subscription).toMatchObject({ autoRenew: null, currentPeriodStart: null })
+    expect(quotaMetrics(restored)).toEqual(quotaMetrics(sampleQuota))
+
+    // Cached data gets the same defensive treatment as a live API payload.
+    const messy = JSON.parse(JSON.stringify(sampleQuota))
+    messy.balance.creditsRemainingUsd = 'not a number'
+    messy.unknown = 'drop me'
+    messy.usage.extra = 'drop me too'
+    const clean = normalizeCachedQuota(messy)!
+    expect(clean.balance!.creditsRemainingUsd).toBe(0)
+    expect(clean).not.toHaveProperty('unknown')
+    expect(clean.usage).not.toHaveProperty('extra')
+    expect(clean.usage!.lifetime!.tokens).toBe(sampleQuota.usage!.lifetime!.tokens)
+
+    // A snapshot without a real timestamp or without any metric is unusable.
+    expect(normalizeCachedQuota({ ...sampleQuota, fetchedAt: 0 })).toBeNull()
+    expect(normalizeCachedQuota({ ...sampleQuota, fetchedAt: 'yesterday' })).toBeNull()
+    expect(normalizeCachedQuota({ fetchedAt: 1, balance: null, usage: null, subscription: null, dailyFreeEnergy: null, key: null })).toBeNull()
+    expect(normalizeCachedQuota(null)).toBeNull()
+    expect(normalizeCachedQuota([])).toBeNull()
   })
 })
 
@@ -163,7 +190,7 @@ describe('analytics', () => {
     expect(ninety.totals.requests).toBe(4)
   })
 
-  it('computes output tok/s peak, average and low per day and overall, ignoring untimed requests', () => {
+  it('computes output tok/s peak, median and low per day and overall, ignoring untimed requests', () => {
     const records: UsageRecord[] = [
       { at: now - 60_000, accountId: 'a', accountName: 'A', model: 'm', inputTokens: 1000, outputTokens: 500, cachedTokens: 0, durationMs: 2000 },
       { at: now - 120_000, accountId: 'a', accountName: 'A', model: 'm', inputTokens: 1000, outputTokens: 300, cachedTokens: 0, durationMs: 2000 },
@@ -183,25 +210,126 @@ describe('analytics', () => {
     expect(today.requests).toBe(5)
     expect(today.peakTokensPerSecond).toBe(250)
     expect(today.lowTokensPerSecond).toBe(25)
-    expect(today.avgTokensPerSecond).toBeCloseTo((250 + 150 + 25) / 3)
+    // Median, not mean: of 250, 150 and 25 tok/s the middle sample wins.
+    expect(today.medianTokensPerSecond).toBe(150)
     expect(report.buckets[4]!.peakTokensPerSecond).toBe(200)
-    expect(report.buckets[4]!.avgTokensPerSecond).toBe(200)
-    expect(report.totals.avgTokensPerSecond).toBeCloseTo((250 + 150 + 25 + 200) / 4)
+    expect(report.buckets[4]!.medianTokensPerSecond).toBe(200)
+    // An even count averages the two middle samples: (150 + 200) / 2.
+    expect(report.totals.medianTokensPerSecond).toBe(175)
     expect(report.totals.peakTokensPerSecond).toBe(250)
     expect(report.totals.lowTokensPerSecond).toBe(25)
     // Account filtering also narrows throughput stats.
     const accountB = buildAnalytics(records, { range: '7d', now, accountId: 'b' })
-    expect(accountB.totals.avgTokensPerSecond).toBe(200)
+    expect(accountB.totals.medianTokensPerSecond).toBe(200)
     expect(accountB.totals.peakTokensPerSecond).toBe(200)
     expect(accountB.totals.lowTokensPerSecond).toBe(200)
     // Untimed-only reports expose null rather than a misleading zero.
     const untimed = buildAnalytics([{ ...records[0]!, durationMs: undefined }], { range: 'today', now })
-    expect(untimed.totals.avgTokensPerSecond).toBeNull()
+    expect(untimed.totals.medianTokensPerSecond).toBeNull()
     expect(untimed.totals.peakTokensPerSecond).toBeNull()
     expect(untimed.totals.lowTokensPerSecond).toBeNull()
-    expect(untimed.buckets[0]!.avgTokensPerSecond).toBeNull()
+    expect(untimed.buckets[0]!.medianTokensPerSecond).toBeNull()
     expect(untimed.buckets[0]!.peakTokensPerSecond).toBeNull()
     expect(untimed.buckets[0]!.lowTokensPerSecond).toBeNull()
+  })
+
+  it('excludes zero-token requests from throughput peak, median and low', () => {
+    const records: UsageRecord[] = [
+      { at: now - 60_000, accountId: 'a', accountName: 'A', model: 'm', inputTokens: 1000, outputTokens: 500, cachedTokens: 0, durationMs: 2000 },
+      { at: now - 120_000, accountId: 'a', accountName: 'A', model: 'm', inputTokens: 1000, outputTokens: 300, cachedTokens: 0, durationMs: 2000 },
+      // No generated output: the raw rate is zero, but it is not a throughput sample.
+      { at: now - 180_000, accountId: 'a', accountName: 'A', model: 'm', inputTokens: 1000, outputTokens: 0, cachedTokens: 0, durationMs: 4000 },
+    ]
+    expect(tokensPerSecond(records[2]!)).toBeNull()
+
+    const report = buildAnalytics(records, { range: 'today', now })
+    expect(report.totals.requests).toBe(3)
+    expect(report.totals.medianTokensPerSecond).toBeCloseTo(200)
+    expect(report.totals.peakTokensPerSecond).toBe(250)
+    expect(report.totals.lowTokensPerSecond).toBe(150)
+    const today = report.buckets.at(-1)!
+    expect(today.requests).toBe(3)
+    expect(today.medianTokensPerSecond).toBeCloseTo(200)
+    expect(today.lowTokensPerSecond).toBe(150)
+
+    const zeroOnly = buildAnalytics([records[2]!], { range: 'today', now })
+    expect(zeroOnly.totals.medianTokensPerSecond).toBeNull()
+    expect(zeroOnly.totals.peakTokensPerSecond).toBeNull()
+    expect(zeroOnly.totals.lowTokensPerSecond).toBeNull()
+    expect(zeroOnly.buckets.at(-1)!.medianTokensPerSecond).toBeNull()
+  })
+
+  it('computes the median robustly for odd and even samples', () => {
+    expect(median([])).toBeNull()
+    expect(median([42])).toBe(42)
+    expect(median([250, 150, 25])).toBe(150)
+    expect(median([25, 100, 150, 4000])).toBe(125)
+    expect(median([3, 1, 2])).toBe(2)
+  })
+
+  it('computes decode TPS from the streaming window and medians it separately from end-to-end TPS', () => {
+    expect(decodeTokensPerSecond({ outputTokens: 100, decodeMs: 2000 })).toBe(50)
+    expect(decodeTokensPerSecond({ outputTokens: 100, decodeMs: 0 })).toBeNull()
+    expect(decodeTokensPerSecond({ outputTokens: 100 })).toBeNull()
+    expect(decodeTokensPerSecond({ outputTokens: 0, decodeMs: 2000 })).toBeNull()
+    expect(decodeTokensPerSecond({ outputTokens: -5, decodeMs: 2000 })).toBeNull()
+    expect(decodeTokensPerSecond({ outputTokens: 100, decodeMs: Number.NaN })).toBeNull()
+    expect(decodeTokensPerSecond({ outputTokens: 100, decodeMs: Number.POSITIVE_INFINITY })).toBeNull()
+
+    const records: UsageRecord[] = [
+      // 100 tokens in 2 s end to end (50 tok/s); tokens streamed over 1 s (100 tok/s decode).
+      { at: now - 60_000, accountId: 'a', accountName: 'A', model: 'm', inputTokens: 1000, outputTokens: 100, cachedTokens: 0, durationMs: 2000, ttftMs: 1000, decodeMs: 1000 },
+      // 300 tokens in 3 s end to end (100 tok/s); tokens streamed over 2 s (150 tok/s decode).
+      { at: now - 120_000, accountId: 'a', accountName: 'A', model: 'm', inputTokens: 1000, outputTokens: 300, cachedTokens: 0, durationMs: 3000, ttftMs: 1000, decodeMs: 2000 },
+      // 200 tokens in 1 s end to end (200 tok/s), but not streamed: no decode sample.
+      { at: now - 180_000, accountId: 'a', accountName: 'A', model: 'm', inputTokens: 1000, outputTokens: 200, cachedTokens: 0, durationMs: 1000 },
+      // Zero output is never a throughput sample, even with timings.
+      { at: now - 240_000, accountId: 'a', accountName: 'A', model: 'm', inputTokens: 1000, outputTokens: 0, cachedTokens: 0, durationMs: 1000, decodeMs: 500 },
+      // Stale record with an impossible window is ignored rather than inflating decode TPS.
+      { at: now - 300_000, accountId: 'a', accountName: 'A', model: 'm', inputTokens: 1000, outputTokens: 100, cachedTokens: 0, durationMs: 1000, decodeMs: 0 },
+    ]
+    const report = buildAnalytics(records, { range: 'today', now })
+    expect(report.totals.requests).toBe(5)
+    // End-to-end: median of 50, 100, 200, 100 → 100.
+    expect(report.totals.medianTokensPerSecond).toBe(100)
+    expect(report.totals.peakTokensPerSecond).toBe(200)
+    expect(report.totals.lowTokensPerSecond).toBe(50)
+    // Decode: median of 100 and 150 → 125; TTFT is excluded, so it is higher than e2e.
+    expect(report.totals.medianDecodeTokensPerSecond).toBe(125)
+    const today = report.buckets.at(-1)!
+    expect(today.medianTokensPerSecond).toBe(100)
+    expect(today.peakTokensPerSecond).toBe(200)
+    expect(today.lowTokensPerSecond).toBe(50)
+    // Per-day decode series is built independently, so days without streamed
+    // requests stay null for decode even when end-to-end samples exist.
+    expect(today.medianDecodeTokensPerSecond).toBe(125)
+    expect(today.peakDecodeTokensPerSecond).toBe(150)
+    expect(today.lowDecodeTokensPerSecond).toBe(100)
+    const spread = buildAnalytics([
+      { ...records[0]!, at: now - 60_000 },
+      { ...records[2]!, at: now - 2 * 86_400_000 },
+    ], { range: '7d', now })
+    const twoDaysAgo = spread.buckets[4]!
+    expect(twoDaysAgo.medianTokensPerSecond).toBe(200)
+    expect(twoDaysAgo.medianDecodeTokensPerSecond).toBeNull()
+    expect(twoDaysAgo.peakDecodeTokensPerSecond).toBeNull()
+    expect(twoDaysAgo.lowDecodeTokensPerSecond).toBeNull()
+
+    const noDecode = buildAnalytics([records[2]!, records[3]!], { range: 'today', now })
+    expect(noDecode.totals.medianTokensPerSecond).toBe(200)
+    expect(noDecode.totals.medianDecodeTokensPerSecond).toBeNull()
+    expect(noDecode.totals.peakDecodeTokensPerSecond).toBeNull()
+    expect(noDecode.totals.lowDecodeTokensPerSecond).toBeNull()
+    expect(noDecode.buckets.at(-1)!.medianTokensPerSecond).toBe(200)
+    expect(noDecode.buckets.at(-1)!.medianDecodeTokensPerSecond).toBeNull()
+
+    const noE2e = buildAnalytics([{ ...records[0]!, durationMs: undefined }], { range: 'today', now })
+    expect(noE2e.totals.medianTokensPerSecond).toBeNull()
+    expect(noE2e.totals.medianDecodeTokensPerSecond).toBe(100)
+    expect(noE2e.totals.peakDecodeTokensPerSecond).toBe(100)
+    expect(noE2e.totals.lowDecodeTokensPerSecond).toBe(100)
+    expect(noE2e.buckets.at(-1)!.medianTokensPerSecond).toBeNull()
+    expect(noE2e.buckets.at(-1)!.medianDecodeTokensPerSecond).toBe(100)
   })
 })
 
@@ -209,6 +337,7 @@ describe('settings validation', () => {
   it('accepts valid editable fields and normalizes URLs', () => {
     const patch = validateSettingsPatch({
       enabled: false, autoEnableNewModels: false, usageDisplay: 'always', showSidebar: false, theme: 'harness',
+      barberShopBars: true,
       baseURL: 'https://api.neuralwatt.com/v1/', transport: 'http', proxyURL: 'http://127.0.0.1:8080',
       refreshMinutes: 30, streamIdleTimeoutMs: 120000, requestPreparationTimeoutMs: 30000, requestTimeoutMs: 600000,
       retryMode: 'always', maxRetries: 2, maxRetryDelayMs: 5000,
@@ -216,6 +345,7 @@ describe('settings validation', () => {
     expect(patch.baseURL).toBe('https://api.neuralwatt.com/v1')
     expect(patch.transport).toBe('http')
     expect(patch.theme).toBe('harness')
+    expect(patch.barberShopBars).toBe(true)
     expect(patch.maxRetries).toBe(2)
     expect(validateSettingsPatch({ theme: 'neuralwatt' })).toEqual({ theme: 'neuralwatt' })
     expect(() => validateSettingsPatch({ theme: 'solarized' })).toThrow(/neuralwatt or harness/)
@@ -237,6 +367,7 @@ describe('settings validation', () => {
     expect(() => validateSettingsPatch({ accounts: [] })).toThrow(SettingsError)
     expect(() => validateSettingsPatch({ modelVisibility: {} })).toThrow(SettingsError)
     expect(() => validateSettingsPatch({ usageDisplay: 'sometimes' })).toThrow(/auto, always or off/)
+    expect(() => validateSettingsPatch({ barberShopBars: 'always' })).toThrow(/boolean/)
     expect(() => validateSettingsPatch({ transport: 'ftp' })).toThrow(/websocket or http/)
     expect(() => validateSettingsPatch({ refreshMinutes: 0 })).toThrow(/between 1 and 1440/)
     expect(() => validateSettingsPatch({ maxRetries: 2.5 })).toThrow(/integer/)
@@ -252,6 +383,13 @@ describe('settings validation', () => {
     const config = resolveConfig({ enabled: false, modelVisibility: { a: false, b: 'x' } })
     expect(config.enabled).toBe(false)
     expect(config.baseURL).toBe('https://api.neuralwatt.com/v1')
+    expect(config.transport).toBe('http')
+    expect(config.barberShopBars).toBe(true)
+    expect(resolveConfig({ barberShopBars: true }).barberShopBars).toBe(true)
+    expect(resolveConfig({ barberShopBars: false }).barberShopBars).toBe(false)
+    expect(resolveConfig({ barberShopBars: 'yes' }).barberShopBars).toBe(true)
+    // Hidden WebSocket choices from older profiles fall back to HTTP SSE.
+    expect(resolveConfig({ transport: 'websocket' }).transport).toBe('http')
     expect(config.refreshMinutes).toBe(60)
     expect(config.modelVisibility).toEqual({ a: false })
     expect(assertBaseURL('http://localhost:8080/v1/')).toBe('http://localhost:8080/v1')

@@ -116,10 +116,10 @@ The full dashboard live in [docs/screenshots.md](docs/screenshots.md).
 
 | Surface | What it does |
 | --- | --- |
-| **Composer pill** | Level-fill account usage; click for quota bars, reset times, last-updated time and (with 2+ accounts) per-chat account switching |
-| **Sidebar card** | Centered **Quota / Trend** tabs; the Credits bar opens the dashboard; footer shows the last update time |
+| **Composer pill** | Level-fill account usage; click for quota bars, reset times, last-updated time and (with 2+ accounts) per-chat account switching; the quota-metrics group opens the dashboard |
+| **Sidebar card** | Centered **Quota / Trend** tabs; the quota-metrics group opens the dashboard; footer shows the last update time |
 | **Usage dashboard** | Account/range filters, KPIs, switchable daily chart (tokens, cost, energy, requests), usage by model, live quotas, recent requests |
-| **Settings → Neuralwatt** | **Overview** (provider + account pool), **Models** (auto-enable, refresh, bulk select, details), **Appearance** (theme cards, pill visibility, sidebar toggle), **Advanced** (gateway, proxy, timeouts, retries) |
+| **Settings → Neuralwatt** | **Overview** (provider + account pool), **Models** (auto-enable, refresh, bulk select, details), **Appearance** (theme cards, barber-shop bar hatch, pill visibility, sidebar toggle), **Advanced** (gateway, proxy, timeouts, retries) |
 
 ## Contributing
 

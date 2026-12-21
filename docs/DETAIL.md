@@ -14,39 +14,66 @@ while you chat.
   errors before any output is emitted. Existing chats keep their account.
 - **Composer usage pill** — a pill-shaped level-fill bar beside the composer.
   Click it for live quota bars, reset times and a footer with the last-updated
-  time and average tok/s. The **Credits** fill row opens the usage dashboard.
+  time and the median decode TPS number. Hovering the number shows the
+  **TPS (decode)** tooltip. Clicking anywhere on the quota-metrics group, from
+  period allowance through **Credits**, opens the usage dashboard.
   When more than one account is saved, the popover also offers a per-chat
   account pin ("Account for this chat"); with a single saved account that
   section is hidden. With **Auto** visibility the pill only appears while the
   selected model is a Neuralwatt model.
 - **Sidebar usage card** — a centered **Quota | Trend** selector. **Quota**
   shows period allowance, daily free energy, credits and key allowance as fill
-  bars; clicking the **Credits** bar opens the usage dashboard. **Trend** shows
+  bars; clicking anywhere on the quota-metrics group opens the usage dashboard. **Trend** shows
   7- or 30-day token, request and estimated-spend totals with a daily bar
   chart. A compact footer shows the last **Updated** time on the left and
-  average tok/s on the right, plus the enabled account count only when more
-  than one account is saved.
+  the median decode TPS number on the right (hover for the **TPS (decode)**
+  tooltip), plus the enabled account count only when more than one account is
+  saved.
 - **Usage dashboard page** — open it from the sidebar panel list or the
-  **Credits** row in the sidebar card or composer popover. Filter by account
+  quota-metrics group in the sidebar card or composer popover. Filter by account
   and range, switch the daily chart between tokens, cost, energy, requests and
-  tok/s (peak, average and low per day), and review the average tok/s overview
-  card (with peak/low), usage by model, live account quotas and recent
-  requests with per-request tok/s.
+  two throughput views (end-to-end tok/s and decode TPS), and review the
+  median end-to-end tok/s and median decode TPS overview cards (each with
+  peak/low), usage by model, live account quotas and recent requests with
+  per-request end-to-end tok/s. Usage by model and Live Accounts each span the
+  full page width on their own rows.
 - **Settings → Neuralwatt** — four tabs: Overview (provider and account pool),
   Models (auto-enable toggle, refresh, search, per-model toggles, **Select
   all** / **Deselect all** bulk buttons and details), Appearance (interface
-  theme preview cards, input-bar visibility, sidebar toggle) and Advanced
-  (gateway URL, transport, proxy, cache, timeouts and retries).
+  theme preview cards, barber-shop hatched usage bars (on by default), input-bar
+  visibility, sidebar toggle) and Advanced (gateway URL, proxy, cache, timeouts
+  and retries).
 - **Interface themes** — Appearance offers **Neuralwatt** (warm paper, deep ink
   green and terracotta) and **DeepSeek Harness native** (maps every surface to
   the host's own theme colours and surfaces). Both options render a live
    preview thumbnail of the palette; the choice applies immediately to the pill,
    popover, sidebar card, settings page and usage dashboard.
 
-Throughput is measured as output tokens divided by end-to-end request
-duration, so a request's rate reflects what was generated per second of wall
-time. Requests recorded without a positive duration are left out of the
-throughput averages, peaks and lows.
+Throughput is reported two ways, both aggregated as the median across requests:
+
+- **End-to-end tok/s** (usage dashboard) is output tokens divided by the whole
+  request duration, from sending the request to the last generated token. Time
+  to first token, network latency and any inter-token pauses count against it.
+- **TPS (decode)** (composer popover and sidebar footer as a number with a
+  hover tooltip, plus the dashboard overview card and daily-activity view;
+  matching the decode throughput shown by benchmark sites such as
+  stats.alde.sh) is output tokens divided by the time between the first and
+  last streamed content chunk. It excludes time to first token and anything
+  after the last token, so it reflects generation speed alone. Reasoning tokens
+  and streamed tool-call arguments count as output because they come from the
+  provider's stream.
+
+Every daily-activity chart uses the same plain bar chart, regardless of
+metric. The throughput views (end-to-end tok/s and decode TPS) plot each day's
+median request rate as the bar height; hovering a bar shows that day's peak,
+median and low. Decode samples and end-to-end samples are bucketed
+independently, so a day without streamed requests shows no decode bar.
+
+Requests recorded without a positive end-to-end duration or with no output
+tokens are left out of the end-to-end medians, peaks and lows. Decode TPS also
+leaves out requests without a measured streaming window (non-streamed or
+single-chunk responses), so a non-streaming setup shows `—` for TPS (decode)
+and its dashboard metrics while end-to-end tok/s still works.
 
 ## Getting started
 
@@ -85,15 +112,18 @@ a per-key allowance. Quota bars therefore show **used percentages** for:
 The pill shows the primary resource in that order (period, daily, credits,
 key). Tone thresholds: under 60% normal, 60–79% elevated, 80–99% near limit,
 100% reached. Account ranking uses a headroom estimate from the same snapshot.
-Quota is refreshed at most every 30 seconds per account and after each request.
+Quota is refreshed at most every 60 seconds per account and after each request,
+with `/v1/quota` calls paced at least 1.1 seconds apart and failed refreshes
+backed off exponentially (up to two minutes, or longer for `Retry-After`).
+A quota error is only shown after five consecutive failures for that account;
+until then the previous snapshot stays visible silently.
 
 ## Limitations
 
-- **WebSocket transport** — Neuralwatt's public gateway documents HTTP SSE for
-  chat completions. Choosing **WebSocket** (the default, matching the requested
-  provider settings) tries an upgrade of the chat-completions endpoint once,
-  then transparently falls back to HTTP SSE and remembers that the gateway does
-  not accept WebSocket for five minutes. Use **HTTP (SSE)** to skip the probe.
+- **WebSocket transport (hidden)** — Neuralwatt's public gateway documents HTTP
+  SSE for chat completions, so the plugin streams over HTTP SSE by default and
+  ignores previously saved WebSocket choices. The WebSocket probe and its
+  **Transport** selector are hidden until Neuralwatt makes WebSocket available.
 - **Estimated spend** — the dashboard's cost is estimated from the catalog's
   listed token prices; energy comes from the `energy` block returned by
   Neuralwatt. Authoritative charges and invoices are on your Neuralwatt
@@ -111,7 +141,7 @@ Quota is refreshed at most every 30 seconds per account and after each request.
 
 - API keys live in the DSH credential store, never in plugin config, and are
   never sent back to the browser. The UI only shows a masked prefix/suffix.
-- Catalog and usage caches are stored under
-  `$DSH_HOME/cache/dsh-neuralwatt/` (`catalog.json`, `usage.json`).
+- Catalog, usage and last-known quota caches are stored under
+  `$DSH_HOME/cache/dsh-neuralwatt/` (`catalog.json`, `usage.json`, `quota.json`).
 - Prompts and completions are forwarded only to your configured Neuralwatt
   gateway; the plugin's own API serves metadata, quota and usage aggregates.

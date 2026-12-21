@@ -4,7 +4,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { clampPercent, cx, formatPercent, formatReset } from '../shared/format.ts'
-import type { QuotaMetric, ThemeMode, UsageTone } from '../shared/types.ts'
+import type { ThemeMode, UsageTone } from '../shared/types.ts'
 import type { NeuralwattClient, Scheme } from './client.ts'
 import { IconChevronRight } from './icons.tsx'
 
@@ -142,6 +142,8 @@ export function Popover(props: {
   /** The portal leaves the page's `.nw-root`, so it carries its own scheme/theme. */
   scheme?: Scheme
   theme?: ThemeMode
+  /** Carry the optional barber-shop hatch into the portaled panel. */
+  barberShopBars?: boolean
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null)
   const [position, setPosition] = useState<{ left: number; bottom: number; maxHeight: number } | null>(null)
@@ -177,6 +179,7 @@ export function Popover(props: {
   return createPortal(
     <div
       className="nw-root nw-pop-anchor" data-nw-scheme={props.scheme ?? 'light'} data-nw-theme={props.theme ?? 'neuralwatt'}
+      data-nw-bars={props.barberShopBars ? 'hatched' : undefined}
       onMouseDown={(event) => { if (event.target === event.currentTarget) props.onClose() }}
     >
       <div
@@ -196,39 +199,31 @@ export function MetricRows(props: {
   metrics: ReadonlyArray<{ key: string; label: string; usedPercent: number | null; tone: UsageTone; detail: string; resetsAt?: string | null }>
   t: (key: string, params?: Record<string, string | number>) => string
   now: number
-  /** Metrics in this list become buttons that call `onMetricClick`. */
-  clickableKeys?: ReadonlyArray<QuotaMetric['key']>
-  onMetricClick?: (key: QuotaMetric['key']) => void
+  /** When provided, the whole group of metric rows becomes one button. */
+  onOpenDashboard?: () => void
 }) {
-  return (
-    <div>
-      {props.metrics.map(metric => {
-        const clickable = props.onMetricClick !== undefined && props.clickableKeys?.includes(metric.key as QuotaMetric['key']) === true
-        const body = (
-          <>
-            <div className="nw-quota-row__top">
-              <span className="nw-quota-row__label">{metric.label}</span>
-              <span className="nw-quota-row__right">
-                {metric.resetsAt ? <span className="nw-faint nw-small">{formatReset(metric.resetsAt, props.now)}</span> : null}
-                <span className="nw-quota-row__pct nw-num">{formatPercent(metric.usedPercent)}</span>
-                {clickable ? <IconChevronRight size={13} className="nw-quota-row__chevron" /> : null}
-              </span>
-            </div>
-            <LevelBar value={metric.usedPercent} tone={metric.tone} label={metric.label} />
-            <div className="nw-quota-row__meta"><span>{metric.detail}</span></div>
-          </>
-        )
-        return clickable ? (
-          <button
-            type="button" key={metric.key} className="nw-quota-row nw-quota-row--clickable"
-            aria-label={`${metric.label} — ${props.t('openDashboardAria')}`} title={props.t('openDashboardAria')}
-            onClick={() => props.onMetricClick?.(metric.key as QuotaMetric['key'])}
-          >{body}</button>
-        ) : (
-          <div className="nw-quota-row" key={metric.key}>{body}</div>
-        )
-      })}
+  const clickable = props.onOpenDashboard !== undefined
+  const rows = props.metrics.map(metric => (
+    <div className="nw-quota-row" key={metric.key}>
+      <div className="nw-quota-row__top">
+        <span className="nw-quota-row__label">{metric.label}</span>
+        <span className="nw-quota-row__right">
+          {metric.resetsAt ? <span className="nw-faint nw-small">{formatReset(metric.resetsAt, props.now)}</span> : null}
+          <span className="nw-quota-row__pct nw-num">{formatPercent(metric.usedPercent)}</span>
+          {clickable ? <IconChevronRight size={13} className="nw-quota-row__chevron" /> : null}
+        </span>
+      </div>
+      <LevelBar value={metric.usedPercent} tone={metric.tone} label={metric.label} />
+      <div className="nw-quota-row__meta"><span>{metric.detail}</span></div>
     </div>
+  ))
+  if (!clickable) return <div className="nw-quota-group">{rows}</div>
+  return (
+    <button
+      type="button" className="nw-quota-group nw-quota-group--clickable"
+      aria-label={props.t('openDashboardAria')} title={props.t('openDashboardAria')}
+      onClick={() => { props.onOpenDashboard?.() }}
+    >{rows}</button>
   )
 }
 

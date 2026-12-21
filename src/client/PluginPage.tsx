@@ -20,10 +20,15 @@ export interface PluginPageInjected {
   initialReport?: AnalyticsReport
 }
 
-type Metric = 'tokens' | 'cost' | 'energy' | 'requests' | 'speed'
+type Metric = 'tokens' | 'cost' | 'energy' | 'requests' | 'speed' | 'decode'
 
 const RANGE_LABEL: Record<AnalyticsRange, string> = {
   today: 'rangeToday', '7d': 'range7', '30d': 'range30', '90d': 'range90',
+}
+
+const METRIC_LABEL: Record<Metric, string> = {
+  tokens: 'metricTokens', cost: 'metricCost', energy: 'metricEnergy',
+  requests: 'metricRequests', speed: 'metricTokPerSec', decode: 'metricTpsDecode',
 }
 
 export function PluginPage({ client, t, initialRange, initialMetric, initialReport }: PluginPageInjected) {
@@ -60,11 +65,17 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
   const totals = current?.totals
   const accounts = state?.accounts ?? []
   const hasRequests = current !== null && current.totals.requests > 0
-  const hasSpeedData = current !== null && current.totals.avgTokensPerSecond !== null
+  const hasSpeedData = current !== null && current.totals.medianTokensPerSecond !== null
+  const hasDecodeData = current !== null && current.totals.medianDecodeTokensPerSecond !== null
   const speedUnavailable = metric === 'speed' && hasRequests && !hasSpeedData
+  const decodeUnavailable = metric === 'decode' && hasRequests && !hasDecodeData
+  const rateUnavailable = speedUnavailable || decodeUnavailable
+  const unavailableLabel = speedUnavailable ? t('noSpeedData') : t('noDecodeData')
+  const unavailableHint = decodeUnavailable ? t('decodeTokPerSecHint') : t('tokPerSecHint')
 
   return (
-    <div className="nw-root nw-page" data-nw-scheme={scheme} data-nw-theme={state?.config.theme ?? 'neuralwatt'}>
+    <div className="nw-root nw-page" data-nw-scheme={scheme} data-nw-theme={state?.config.theme ?? 'neuralwatt'}
+      data-nw-bars={state?.config.barberShopBars ? 'hatched' : undefined}>
       <div className="nw-page__scroller">
         <div className="nw-page__inner">
           <header className="nw-page__header">
@@ -102,10 +113,18 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
             <Kpi label={t('kpiEnergy')} value={totals ? formatKwh(totals.energyKwh) : '—'} meta={totals ? `${Math.round(totals.energyKwh * 3_600_000).toLocaleString('en-US')} J` : ''} />
             <Kpi label={t('kpiCache')} value={totals ? formatPercent(totals.cacheHitRate) : '—'} meta={totals ? `${formatTokens(totals.cachedTokens)} ${t('columnCached').toLowerCase()}` : ''} />
             <Kpi
-              label={t('kpiTokPerSec')} value={totals ? formatTokPerSec(totals.avgTokensPerSecond) : '—'}
-              meta={totals && totals.avgTokensPerSecond !== null
+              label={t('kpiTokPerSec')} value={totals ? formatTokPerSec(totals.medianTokensPerSecond) : '—'}
+              meta={totals && totals.medianTokensPerSecond !== null
                 ? t('kpiPeakLow', { peak: formatTokPerSecNumber(totals.peakTokensPerSecond), low: formatTokPerSecNumber(totals.lowTokensPerSecond) })
                 : ''}
+              title={t('tokPerSecHint')}
+            />
+            <Kpi
+              label={t('kpiTpsDecode')} value={totals ? formatTokPerSec(totals.medianDecodeTokensPerSecond) : '—'}
+              meta={totals && totals.medianDecodeTokensPerSecond !== null
+                ? t('kpiPeakLow', { peak: formatTokPerSecNumber(totals.peakDecodeTokensPerSecond), low: formatTokPerSecNumber(totals.lowDecodeTokensPerSecond) })
+                : ''}
+              title={t('decodeTokPerSecHint')}
             />
           </div>
 
@@ -116,8 +135,8 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
                 <div className="nw-panel__meta">
                   {current
                     ? hasRequests
-                      ? speedUnavailable
-                        ? t('noSpeedData')
+                      ? rateUnavailable
+                        ? unavailableLabel
                         : `${t('peak', { value: formatMetric(peakOf(current.buckets, metric), metric) })}`
                       : t('noRequests')
                     : t('loading')}
@@ -129,82 +148,81 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
                   { value: 'tokens', label: t('metricTokens') }, { value: 'cost', label: t('metricCost') },
                   { value: 'energy', label: t('metricEnergy') }, { value: 'requests', label: t('metricRequests') },
                   { value: 'speed', label: t('metricTokPerSec') },
+                  { value: 'decode', label: t('metricTpsDecode') },
                 ]}
               />
             </div>
-            {current && hasRequests && !speedUnavailable
+            {current && hasRequests && !rateUnavailable
               ? <ActivityChart report={current} metric={metric} t={t} />
               : <div className="nw-empty" style={{ alignItems: 'center', textAlign: 'center', padding: '28px 0' }}>
                   {loading || !current
                     ? <span className="nw-row"><Spinner /> {t('loading')}</span>
-                    : speedUnavailable
-                      ? <><span className="nw-empty__title">{t('noSpeedData')}</span><span>{t('tokPerSecHint')}</span></>
+                    : rateUnavailable
+                      ? <><span className="nw-empty__title">{unavailableLabel}</span><span>{unavailableHint}</span></>
                       : <><span className="nw-empty__title">{t('noRequests')}</span><span>{t('chartEmpty')}</span></>}
                 </div>}
           </section>
 
-          <div className="nw-two-col">
-            <section className="nw-card nw-panel" aria-label={t('modelBreakdown')}>
-              <div className="nw-panel__head">
-                <h2 className="nw-panel__title">{t('modelBreakdown')}</h2>
-                <span className="nw-panel__meta">{current ? t('modelsCount', { count: current.byModel.length }) : ''}</span>
-              </div>
-              {current && current.byModel.length > 0 ? (
-                <div className="nw-table-wrap">
-                  <table className="nw-table">
-                    <thead>
-                      <tr>
-                        <th>{t('columnModel')}</th>
-                        <th className="nw-right">{t('columnRequests')}</th>
-                        <th className="nw-right">{t('columnTokens')}</th>
-                        <th className="nw-right">{t('columnCached')}</th>
-                        <th className="nw-right">{t('columnCost')}</th>
-                        <th className="nw-right">{t('columnShare')}</th>
+          <section className="nw-card nw-panel" aria-label={t('modelBreakdown')}>
+            <div className="nw-panel__head">
+              <h2 className="nw-panel__title">{t('modelBreakdown')}</h2>
+              <span className="nw-panel__meta">{current ? t('modelsCount', { count: current.byModel.length }) : ''}</span>
+            </div>
+            {current && current.byModel.length > 0 ? (
+              <div className="nw-table-wrap">
+                <table className="nw-table">
+                  <thead>
+                    <tr>
+                      <th>{t('columnModel')}</th>
+                      <th className="nw-right">{t('columnRequests')}</th>
+                      <th className="nw-right">{t('columnTokens')}</th>
+                      <th className="nw-right">{t('columnCached')}</th>
+                      <th className="nw-right">{t('columnCost')}</th>
+                      <th className="nw-right">{t('columnShare')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {current.byModel.map(row => (
+                      <tr key={row.model}>
+                        <td className="nw-wrap-cell">
+                          <span className="nw-table__primary">{row.name}</span>
+                          {row.name !== row.model ? <span className="nw-table__sub">{row.model}</span> : null}
+                        </td>
+                        <td className="nw-right nw-num">{row.requests.toLocaleString('en-US')}</td>
+                        <td className="nw-right nw-num">
+                          {formatTokens(row.totalTokens)}
+                          <span className="nw-table__sub">{t('inOut', { input: formatTokens(row.inputTokens), output: formatTokens(row.outputTokens) })}</span>
+                        </td>
+                        <td className="nw-right nw-num">{row.cachedTokens > 0 ? formatPercent(row.inputTokens + row.cachedTokens > 0 ? (row.cachedTokens / (row.inputTokens + row.cachedTokens)) * 100 : 0) : '—'}</td>
+                        <td className="nw-right nw-num">{formatUsd(row.costUsd)}</td>
+                        <td className="nw-right">
+                          <span className="nw-share">
+                            <span className="nw-num">{formatPercent(row.costShare)}</span>
+                            <span className="nw-bar" aria-hidden="true"><span className="nw-bar__fill" style={{ width: `${clampPercent(row.costShare)}%` }} /></span>
+                          </span>
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {current.byModel.map(row => (
-                        <tr key={row.model}>
-                          <td className="nw-wrap-cell">
-                            <span className="nw-table__primary">{row.name}</span>
-                            {row.name !== row.model ? <span className="nw-table__sub">{row.model}</span> : null}
-                          </td>
-                          <td className="nw-right nw-num">{row.requests.toLocaleString('en-US')}</td>
-                          <td className="nw-right nw-num">
-                            {formatTokens(row.totalTokens)}
-                            <span className="nw-table__sub">{t('inOut', { input: formatTokens(row.inputTokens), output: formatTokens(row.outputTokens) })}</span>
-                          </td>
-                          <td className="nw-right nw-num">{row.cachedTokens > 0 ? formatPercent(row.inputTokens + row.cachedTokens > 0 ? (row.cachedTokens / (row.inputTokens + row.cachedTokens)) * 100 : 0) : '—'}</td>
-                          <td className="nw-right nw-num">{formatUsd(row.costUsd)}</td>
-                          <td className="nw-right">
-                            <span className="nw-share">
-                              <span className="nw-num">{formatPercent(row.costShare)}</span>
-                              <span className="nw-bar" aria-hidden="true"><span className="nw-bar__fill" style={{ width: `${clampPercent(row.costShare)}%` }} /></span>
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : <div className="nw-empty"><span>{t('noRequests')}</span></div>}
-            </section>
-
-            <section className="nw-card nw-panel" aria-label={t('liveAccounts')}>
-              <div className="nw-panel__head">
-                <div>
-                  <h2 className="nw-panel__title">{t('liveAccounts')}</h2>
-                  <div className="nw-panel__meta">{t('liveAccountsHint')}</div>
-                </div>
-                <button type="button" className="nw-btn nw-btn--sm nw-btn--ghost" onClick={() => { void client.refreshQuota() }} aria-label={t('refreshQuotas')} title={t('refreshQuotas')}>
-                  <IconRefresh size={14} />
-                </button>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-              {accounts.length === 0 ? <div className="nw-empty"><span>{t('poolEmptyHint')}</span></div> : accounts.map(item => (
-                <LiveAccount key={item.id} account={item} t={t} now={now} />
-              ))}
-            </section>
-          </div>
+            ) : <div className="nw-empty"><span>{t('noRequests')}</span></div>}
+          </section>
+
+          <section className="nw-card nw-panel" aria-label={t('liveAccounts')}>
+            <div className="nw-panel__head">
+              <div>
+                <h2 className="nw-panel__title">{t('liveAccounts')}</h2>
+                <div className="nw-panel__meta">{t('liveAccountsHint')}</div>
+              </div>
+              <button type="button" className="nw-btn nw-btn--sm nw-btn--ghost" onClick={() => { void client.refreshQuota() }} aria-label={t('refreshQuotas')} title={t('refreshQuotas')}>
+                <IconRefresh size={14} />
+              </button>
+            </div>
+            {accounts.length === 0 ? <div className="nw-empty"><span>{t('poolEmptyHint')}</span></div> : accounts.map(item => (
+              <LiveAccount key={item.id} account={item} t={t} now={now} />
+            ))}
+          </section>
 
           <section className="nw-card nw-panel" aria-label={t('recentRequests')}>
             <div className="nw-panel__head">
@@ -252,9 +270,9 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
   )
 }
 
-function Kpi({ label, value, meta }: { label: string; value: string; meta: string }) {
+function Kpi({ label, value, meta, title }: { label: string; value: string; meta: string; title?: string }) {
   return (
-    <div className="nw-card nw-kpi">
+    <div className="nw-card nw-kpi" title={title}>
       <span className="nw-kpi__label">{label}</span>
       <span className="nw-kpi__value">{value}</span>
       <span className="nw-kpi__meta nw-truncate">{meta}</span>
@@ -293,7 +311,8 @@ function metricValue(bucket: AnalyticsBucket, metric: Metric): number {
     case 'cost': return bucket.costUsd
     case 'energy': return bucket.energyKwh
     case 'requests': return bucket.requests
-    case 'speed': return bucket.peakTokensPerSecond ?? 0
+    case 'speed': return bucket.medianTokensPerSecond ?? 0
+    case 'decode': return bucket.medianDecodeTokensPerSecond ?? 0
     default: return bucket.totalTokens
   }
 }
@@ -303,36 +322,65 @@ function formatMetric(value: number, metric: Metric): string {
     case 'cost': return formatUsd(value)
     case 'energy': return formatKwh(value)
     case 'requests': return Math.round(value).toLocaleString('en-US')
-    case 'speed': return formatTokPerSec(value)
+    case 'speed':
+    case 'decode': return formatTokPerSec(value)
     default: return formatTokens(value)
   }
 }
 
+function isRateMetric(metric: Metric): metric is 'speed' | 'decode' {
+  return metric === 'speed' || metric === 'decode'
+}
+
+function rateSample(bucket: AnalyticsBucket, metric: 'speed' | 'decode'): { median: number | null; peak: number | null; low: number | null } {
+  return metric === 'speed'
+    ? { median: bucket.medianTokensPerSecond, peak: bucket.peakTokensPerSecond, low: bucket.lowTokensPerSecond }
+    : { median: bucket.medianDecodeTokensPerSecond, peak: bucket.peakDecodeTokensPerSecond, low: bucket.lowDecodeTokensPerSecond }
+}
+
 function peakOf(buckets: readonly AnalyticsBucket[], metric: Metric): number {
+  if (isRateMetric(metric)) {
+    return buckets.reduce((max, bucket) => Math.max(max, rateSample(bucket, metric).peak ?? 0), 0)
+  }
   return buckets.reduce((max, bucket) => Math.max(max, metricValue(bucket, metric)), 0)
 }
 
+/**
+ * Daily activity bars. Every metric uses the same slot, bar width and styling;
+ * the two throughput views plot each day's median request rate, with that
+ * day's peak/median/low sample repeated in the bar tooltip.
+ */
 const PLOT = { left: 52, right: 632, top: 14, bottom: 152 }
 
 function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric: Metric; t: TranslateFn }) {
   const buckets = useMemo(() => report.buckets, [report])
-  if (metric === 'speed') return <SpeedChart report={report} t={t} />
   const values = buckets.map(bucket => metricValue(bucket, metric))
   const max = Math.max(1, ...values)
   const count = buckets.length
   const slot = (PLOT.right - PLOT.left) / Math.max(1, count)
   const barWidth = Math.min(26, Math.max(2, slot * 0.62))
   const labelEvery = count <= 8 ? 1 : count <= 16 ? 2 : count <= 40 ? Math.ceil(count / 7) : Math.ceil(count / 9)
+  const dailyPeak = Math.max(0, ...values)
+  const rateMetric = isRateMetric(metric)
   const axisValue = (fraction: number): string => {
     const raw = max * fraction
     if (metric === 'tokens') return formatTokens(raw)
     if (metric === 'cost') return formatUsd(raw, { compact: true })
     if (metric === 'energy') return formatKwh(raw, 2).replace(' kWh', '')
+    if (rateMetric) return formatTokPerSecNumber(raw)
     return Math.round(raw).toLocaleString('en-US')
+  }
+  const barTitle = (bucket: AnalyticsBucket, value: number): string => {
+    if (isRateMetric(metric)) {
+      const sample = rateSample(bucket, metric)
+      if (sample.peak === null || sample.median === null || sample.low === null) return `${bucket.label}: —`
+      return `${bucket.label}: ${t('speedPeak')} ${formatTokPerSec(sample.peak)} · ${t('speedMedian')} ${formatTokPerSec(sample.median)} · ${t('speedLow')} ${formatTokPerSec(sample.low)} · ${bucket.requests} requests`
+    }
+    return `${bucket.label}: ${formatMetric(value, metric)} · ${bucket.requests} requests · ${formatUsd(bucket.costUsd)}`
   }
   return (
     <div>
-      <svg className="nw-chart" viewBox="0 0 660 190" role="img" aria-label={`Daily activity ${metric}`}>
+      <svg className="nw-chart" viewBox="0 0 660 190" role="img" aria-label={`${t('dailyActivity')} — ${t(METRIC_LABEL[metric])}`}>
         {[0, 0.5, 1].map(fraction => {
           const y = PLOT.bottom - fraction * (PLOT.bottom - PLOT.top)
           return (
@@ -348,11 +396,11 @@ function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric:
           const x = PLOT.left + index * slot + (slot - barWidth) / 2
           const y = PLOT.bottom - height
           const isLast = index === count - 1
-          const isPeak = value > 0 && value === peakOf(buckets, metric)
+          const isPeak = value > 0 && value === dailyPeak
           return (
             <g key={bucket.date}>
-              <rect x={x} y={y} width={barWidth} height={height} rx={Math.min(3, barWidth / 2)} fill={isLast ? 'var(--nw-accent)' : isPeak ? 'var(--nw-accent)' : 'color-mix(in srgb, var(--nw-accent) 42%, transparent)'}>
-                <title>{`${bucket.label}: ${formatMetric(value, metric)} · ${bucket.requests} requests · ${formatUsd(bucket.costUsd)}`}</title>
+              <rect x={x} y={y} width={barWidth} height={height} rx={Math.min(3, barWidth / 2)} fill={isLast || isPeak ? 'var(--nw-accent)' : 'color-mix(in srgb, var(--nw-accent) 42%, transparent)'}>
+                <title>{barTitle(bucket, value)}</title>
               </rect>
               {index % labelEvery === 0 || isLast ? (
                 <text x={x + barWidth / 2} y={PLOT.bottom + 16} textAnchor={isLast && count > 1 && index % labelEvery !== 0 ? 'end' : 'middle'} fontSize="10" fill="var(--nw-fg3)">
@@ -364,95 +412,10 @@ function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric:
         })}
       </svg>
       <div className="nw-chart-legend">
-        <span><span className="nw-legend-swatch" />{report.totals.requests} {report.totals.requests === 1 ? 'request' : 'requests'} · {report.buckets[0]?.label} – {report.buckets.at(-1)?.label}</span>
-      </div>
-    </div>
-  )
-}
-
-/**
- * Token-throughput view: one line each for the highest single-request rate
- * (peak), the mean request rate (average) and the lowest single-request rate
- * per day, with a vertical range marker between peak and low for each day.
- */
-function SpeedChart({ report, t }: { report: AnalyticsReport; t: TranslateFn }) {
-  const buckets = report.buckets
-  const count = buckets.length
-  const max = Math.max(1, ...buckets.map(bucket => bucket.peakTokensPerSecond ?? 0))
-  const slot = (PLOT.right - PLOT.left) / Math.max(1, count)
-  const center = (index: number): number => PLOT.left + index * slot + slot / 2
-  const yOf = (value: number): number => PLOT.bottom - (value / max) * (PLOT.bottom - PLOT.top)
-  const labelEvery = count <= 8 ? 1 : count <= 16 ? 2 : count <= 40 ? Math.ceil(count / 7) : Math.ceil(count / 9)
-  const linePath = (pick: (bucket: AnalyticsBucket) => number | null): string => {
-    let path = ''
-    let open = false
-    buckets.forEach((bucket, index) => {
-      const value = pick(bucket)
-      if (value === null) { open = false; return }
-      path += `${open ? 'L' : 'M'}${center(index).toFixed(1)} ${yOf(value).toFixed(1)} `
-      open = true
-    })
-    return path.trim()
-  }
-  const peakLine = linePath(bucket => bucket.peakTokensPerSecond)
-  const avgLine = linePath(bucket => bucket.avgTokensPerSecond)
-  const lowLine = linePath(bucket => bucket.lowTokensPerSecond)
-  const rangeWidth = Math.min(8, Math.max(2, slot * 0.34))
-  return (
-    <div>
-      <svg className="nw-chart" viewBox="0 0 660 190" role="img" aria-label={`${t('dailyActivity')} — ${t('metricTokPerSec')}`}>
-        {[0, 0.5, 1].map(fraction => {
-          const gridY = PLOT.bottom - fraction * (PLOT.bottom - PLOT.top)
-          return (
-            <g key={fraction}>
-              <line x1={PLOT.left} x2={PLOT.right} y1={gridY} y2={gridY} stroke="var(--nw-border)" strokeDasharray={fraction === 0 ? undefined : '3 4'} />
-              <text x={PLOT.left - 8} y={gridY + 3.5} textAnchor="end" fontSize="10" fill="var(--nw-fg3)">{formatTokPerSecNumber(max * fraction)}</text>
-            </g>
-          )
-        })}
-        {buckets.map((bucket, index) => {
-          const peak = bucket.peakTokensPerSecond
-          const low = bucket.lowTokensPerSecond
-          if (peak === null || low === null || peak <= low) return null
-          return (
-            <line
-              key={bucket.date} x1={center(index)} x2={center(index)} y1={yOf(peak)} y2={yOf(low)}
-              stroke="color-mix(in srgb, var(--nw-info) 34%, transparent)" strokeWidth={rangeWidth} strokeLinecap="round"
-            />
-          )
-        })}
-        <path d={peakLine} fill="none" stroke="var(--nw-info)" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
-        <path d={lowLine} fill="none" stroke="var(--nw-fg3)" strokeWidth={1.25} strokeDasharray="3 3" strokeLinejoin="round" strokeLinecap="round" />
-        <path d={avgLine} fill="none" stroke="var(--nw-accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-        {buckets.map((bucket, index) => {
-          const avg = bucket.avgTokensPerSecond
-          const isLast = index === count - 1
-          return (
-            <g key={bucket.date}>
-              {avg !== null
-                ? <circle cx={center(index)} cy={yOf(avg)} r={Math.min(3, Math.max(1.6, slot * 0.14))} fill="var(--nw-accent)" stroke="var(--nw-surface)" strokeWidth={1} />
-                : null}
-              {index % labelEvery === 0 || isLast ? (
-                <text x={center(index)} y={PLOT.bottom + 16} textAnchor={isLast && count > 1 && index % labelEvery !== 0 ? 'end' : 'middle'} fontSize="10" fill="var(--nw-fg3)">
-                  {bucket.label}
-                </text>
-              ) : null}
-              <rect x={PLOT.left + index * slot} y={PLOT.top} width={slot} height={PLOT.bottom - PLOT.top} fill="transparent" pointerEvents="all">
-                <title>
-                  {bucket.peakTokensPerSecond === null || avg === null || bucket.lowTokensPerSecond === null
-                    ? `${bucket.label}: —`
-                    : `${bucket.label}: ${t('speedPeak')} ${formatTokPerSec(bucket.peakTokensPerSecond)} · ${t('speedAverage')} ${formatTokPerSec(avg)} · ${t('speedLow')} ${formatTokPerSec(bucket.lowTokensPerSecond)}`}
-                </title>
-              </rect>
-            </g>
-          )
-        })}
-      </svg>
-      <div className="nw-chart-legend">
-        <span><span className="nw-legend-swatch nw-legend-swatch--peak" />{t('speedPeak')}</span>
-        <span><span className="nw-legend-swatch nw-legend-swatch--avg" />{t('speedAverage')}</span>
-        <span><span className="nw-legend-swatch nw-legend-swatch--low" />{t('speedLow')}</span>
-        <span className="nw-faint">{report.totals.requests} {report.totals.requests === 1 ? 'request' : 'requests'} · {buckets[0]?.label} – {buckets.at(-1)?.label}</span>
+        <span>
+          <span className="nw-legend-swatch" />
+          {rateMetric ? `${t('speedMedian')} · ` : ''}{report.totals.requests} {report.totals.requests === 1 ? 'request' : 'requests'} · {buckets[0]?.label} – {buckets.at(-1)?.label}
+        </span>
       </div>
     </div>
   )

@@ -14,8 +14,8 @@ export interface QuotaPopoverBodyProps {
   refreshing: boolean
   t: TranslateFn
   now: number
-  /** Average output-token rate across the current analytics window; null when untimed. */
-  avgTokensPerSecond: number | null
+  /** Median decode TPS across the current analytics window; null when no request had a streaming window. */
+  decodeTokensPerSecond: number | null
   onPin: (accountId: string | null) => void
   onRefresh: () => void
   onOpenDashboard: () => void
@@ -24,8 +24,8 @@ export interface QuotaPopoverBodyProps {
 /**
  * Content of the composer quota popover: account summary, quota fill bars,
  * an optional per-chat account switcher (only with more than one saved
- * account) and a footer with the last-updated time and average tok/s. The
- * Credits row opens the usage dashboard, matching the sidebar card.
+ * account) and a footer with the last-updated time and TPS (decode). The
+ * whole quota-metrics group opens the usage dashboard, matching the sidebar card.
  */
 export function QuotaPopoverBody(props: QuotaPopoverBodyProps) {
   const { account, accounts, pinned, busyId, pinError, refreshing, t, now } = props
@@ -54,7 +54,7 @@ export function QuotaPopoverBody(props: QuotaPopoverBodyProps) {
         ? (
           <MetricRows
             metrics={summary.metrics} t={t} now={now}
-            clickableKeys={['credits']} onMetricClick={() => { props.onOpenDashboard() }}
+            onOpenDashboard={() => { props.onOpenDashboard() }}
           />
         )
         : <p className="nw-muted nw-small" style={{ margin: '4px 0 8px' }}>{t('noQuota')}</p>}
@@ -103,9 +103,7 @@ export function QuotaPopoverBody(props: QuotaPopoverBodyProps) {
         <span className="nw-updated">
           {account.quotaFetchedAt ? t('updated', { time: formatClock(account.quotaFetchedAt, 'en') }) : t('liveQuota')}
         </span>
-        <span className="nw-foot-rate" title={t('tokPerSecHint')}>
-          {t('avgShort')} <b className="nw-num">{formatTokPerSec(props.avgTokensPerSecond)}</b>
-        </span>
+        <span className="nw-foot-rate nw-num" title={t('decodeTokPerSecHint')}>{formatTokPerSec(props.decodeTokensPerSecond)}</span>
       </div>
     </>
   )

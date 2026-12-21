@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  DEFAULT_CONFIG, NUMERIC_LIMITS, type NeuralwattConfig, type RetryMode, type Transport,
+  DEFAULT_CONFIG, NUMERIC_LIMITS, type NeuralwattConfig, type RetryMode,
 } from '../../shared/types.ts'
 import { validateSettingsPatch } from '../../shared/settings.ts'
 import { errorText } from '../client.ts'
@@ -9,7 +9,6 @@ import type { SettingsTabProps } from './types.ts'
 
 interface FormState {
   baseURL: string
-  transport: Transport
   proxyURL: string
   refreshMinutes: string
   streamIdleTimeoutMs: string
@@ -22,7 +21,7 @@ interface FormState {
 
 function toForm(config: NeuralwattConfig): FormState {
   return {
-    baseURL: config.baseURL, transport: config.transport, proxyURL: config.proxyURL,
+    baseURL: config.baseURL, proxyURL: config.proxyURL,
     refreshMinutes: String(config.refreshMinutes), streamIdleTimeoutMs: String(config.streamIdleTimeoutMs),
     requestPreparationTimeoutMs: String(config.requestPreparationTimeoutMs), requestTimeoutMs: String(config.requestTimeoutMs),
     retryMode: config.retryMode, maxRetries: String(config.maxRetries), maxRetryDelayMs: String(config.maxRetryDelayMs),
@@ -33,7 +32,7 @@ const DEFAULTS: FormState = toForm(DEFAULT_CONFIG)
 
 function toPatch(form: FormState): Record<string, unknown> {
   return {
-    baseURL: form.baseURL.trim(), transport: form.transport, proxyURL: form.proxyURL.trim(),
+    baseURL: form.baseURL.trim(), proxyURL: form.proxyURL.trim(),
     refreshMinutes: form.refreshMinutes.trim() === '' ? NaN : Number(form.refreshMinutes),
     streamIdleTimeoutMs: form.streamIdleTimeoutMs.trim() === '' ? NaN : Number(form.streamIdleTimeoutMs),
     requestPreparationTimeoutMs: form.requestPreparationTimeoutMs.trim() === '' ? NaN : Number(form.requestPreparationTimeoutMs),
@@ -119,16 +118,7 @@ export function AdvancedTab({ client, t, state, writable }: SettingsTabProps) {
               aria-label={t('gatewayUrl')} onChange={event => set('baseURL', event.target.value)} placeholder="https://api.neuralwatt.com/v1" />
             <span className="nw-field__hint">{t('gatewayHint')}</span>
           </label>
-          <div className="nw-field">
-            <span className="nw-field__label">{t('transportLabel')}</span>
-            <Segmented<Transport>
-              ariaLabel={t('transportLabel')} value={draft.transport} disabled={locked}
-              onChange={next => set('transport', next)}
-              options={[{ value: 'websocket', label: t('transportWebsocket') }, { value: 'http', label: t('transportHttp') }]}
-            />
-            <span className="nw-field__hint">{t('transportHint')}</span>
-          </div>
-          <label className="nw-field">
+          <label className="nw-field" style={{ gridColumn: '1 / -1' }}>
             <span className="nw-field__label">{t('proxyLabel')}</span>
             <input className="nw-input nw-input--mono" type="text" value={draft.proxyURL} spellCheck={false} disabled={locked}
               aria-label={t('proxyLabel')} placeholder={t('proxyPlaceholder')} onChange={event => set('proxyURL', event.target.value)} />

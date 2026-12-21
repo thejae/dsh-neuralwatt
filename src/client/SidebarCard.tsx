@@ -49,7 +49,8 @@ export function SidebarCard(props: SidebarCardInjected & { wide?: boolean; initi
   const enabled = enabledAccounts(state.accounts)
   const account = pickBestAccount(enabled)
   const summary = account?.quotaSummary ?? null
-  const avgTokPerSec = state.analytics.totals.avgTokensPerSecond
+  const quotaStale = account?.quotaStale === true && summary !== null && summary.metrics.length > 0
+  const decodeTokPerSec = state.analytics.totals.medianDecodeTokensPerSecond
 
   const refresh = async () => {
     setRefreshing(true)
@@ -59,7 +60,8 @@ export function SidebarCard(props: SidebarCardInjected & { wide?: boolean; initi
   const toggleTab = (next: SidebarTab) => setTab(next)
 
   return (
-    <div className="nw-root nw-sidebar-root" data-nw-scheme={scheme} data-nw-theme={state.config.theme}>
+    <div className="nw-root nw-sidebar-root" data-nw-scheme={scheme} data-nw-theme={state.config.theme}
+      data-nw-bars={state.config.barberShopBars ? 'hatched' : undefined}>
       <div className="nw-sidebar">
         <div className="nw-sidebar__head">
           <span className="nw-brand">
@@ -90,7 +92,7 @@ export function SidebarCard(props: SidebarCardInjected & { wide?: boolean; initi
         </div>
 
         <div className="nw-sidebar__body" role="tabpanel">
-          {tab === 'quota' ? <QuotaTab account={account} summary={summary} t={t} now={now} onOpenDashboard={() => { client.openPage() }} /> : (
+          {tab === 'quota' ? <QuotaTab account={account} summary={summary} stale={quotaStale} t={t} now={now} onOpenDashboard={() => { client.openPage() }} /> : (
             <TrendTab
               range={range} onRange={setRange} report={trend} loading={trendLoading} error={trendError}
               stateUpdatedAt={state.updatedAt} t={t}
@@ -104,9 +106,7 @@ export function SidebarCard(props: SidebarCardInjected & { wide?: boolean; initi
               <span className="nw-updated">
                 {account.quotaFetchedAt ? t('updated', { time: formatClock(account.quotaFetchedAt, 'en') }) : '—'}
               </span>
-              <span className="nw-foot-rate" title={t('tokPerSecHint')}>
-                {t('avgShort')} <b className="nw-num">{formatTokPerSec(avgTokPerSec)}</b>
-              </span>
+              <span className="nw-foot-rate nw-num" title={t('decodeTokPerSecHint')}>{formatTokPerSec(decodeTokPerSec)}</span>
             </div>
             {state.accounts.length > 1 && enabled.length > 0
               ? <span className="nw-small nw-faint">{t('poolSummary', { enabled: enabled.length, total: state.accounts.length })}</span>
@@ -121,11 +121,12 @@ export function SidebarCard(props: SidebarCardInjected & { wide?: boolean; initi
 function QuotaTab(props: {
   account: ReturnType<typeof pickBestAccount>
   summary: NonNullable<ReturnType<typeof pickBestAccount>>['quotaSummary'] | null
+  stale: boolean
   t: TranslateFn
   now: number
   onOpenDashboard: () => void
 }) {
-  const { account, summary, t, now } = props
+  const { account, summary, stale, t, now } = props
   if (!account) {
     return (
       <div className="nw-empty">
@@ -138,10 +139,22 @@ function QuotaTab(props: {
     <div aria-label={t('liveQuota')}>
       {summary && summary.metrics.length > 0
         ? (
-          <MetricRows
-            metrics={summary.metrics} t={t} now={now}
-            clickableKeys={['credits']} onMetricClick={() => { props.onOpenDashboard() }}
-          />
+          <>
+            {stale
+              ? (
+                <div className="nw-sidebar__cache-note" role="status">
+                  <Spinner />
+                  <span>{t('showingCachedQuota')}</span>
+                </div>
+              )
+              : null}
+            <div className={cx('nw-quota-view', stale && 'nw-quota-view--cached')} data-nw-cached={stale ? 'true' : undefined}>
+              <MetricRows
+                metrics={summary.metrics} t={t} now={now}
+                onOpenDashboard={() => { props.onOpenDashboard() }}
+              />
+            </div>
+          </>
         )
         : <div className="nw-empty"><span className="nw-empty__title">{t('quotaLoading')}</span></div>}
       {account.quotaError ? <div className="nw-small" style={{ color: 'var(--nw-bad)', marginTop: 4 }}>{t('quotaError')}: {account.quotaError}</div> : null}

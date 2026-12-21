@@ -6,6 +6,18 @@ declare const __NW_VERSION__: string | undefined
 
 /** Version baked into this browser bundle at build time ('dev' under Vitest). */
 export const UI_VERSION: string = typeof __NW_VERSION__ === 'string' ? __NW_VERSION__ : 'dev'
+/** Poll cadence for the shared plugin snapshot. */
+export const STATE_POLL_MS = 60_000
+/** Fast follow-up cadence while quota snapshots are cached or not yet loaded. */
+export const QUOTA_WARMUP_POLL_MS = 1_500
+/** Maximum consecutive fast follow-ups before falling back to the normal cadence. */
+export const QUOTA_WARMUP_POLL_LIMIT = 30
+
+/** True while any enabled, configured account still needs its first live quota snapshot. */
+export function awaitingQuotaRefresh(state: AppState | null): boolean {
+  return state?.accounts.some(account => account.enabled && account.configured
+    && (account.quotaStale === true || account.quotaSummary === null)) === true
+}
 
 export type Scheme = 'light' | 'dark'
 export interface SchemeSource {
@@ -53,6 +65,8 @@ export class NeuralwattClient {
   private range: AnalyticsRange = '30d'
   private inflight: Promise<void> | undefined
   private timer: ReturnType<typeof setInterval> | undefined
+  private warmupTimer: ReturnType<typeof setTimeout> | undefined
+  private warmupPolls = 0
   private visibilityHandler: (() => void) | undefined
   private disposed = false
 
@@ -99,13 +113,38 @@ export class NeuralwattClient {
       const state = await api<AppState>(`/state?range=${this.range}&locale=${locale}`)
       if (this.disposed) return
       this.set({ status: 'ready', state, refreshing: false, error: null })
+      this.scheduleQuotaWarmup()
     } catch (error) {
       if (this.disposed) return
       this.set({
         ...this.snapshot, status: this.snapshot.state ? 'ready' : 'error', refreshing: false,
         error: error instanceof Error ? error.message : String(error),
       })
+      this.scheduleQuotaWarmup()
     }
+  }
+
+  /**
+   * The Host returns last-known quota from disk immediately, marked stale. Poll
+   * faster for a bounded window so the UI can swap cached values for fresh ones
+   * without waiting for the regular one-minute tick.
+   */
+  private scheduleQuotaWarmup(): void {
+    if (this.disposed) return
+    if (!awaitingQuotaRefresh(this.snapshot.state)) {
+      this.warmupPolls = 0
+      if (this.warmupTimer !== undefined) clearTimeout(this.warmupTimer)
+      this.warmupTimer = undefined
+      return
+    }
+    if (this.warmupTimer !== undefined || this.warmupPolls >= QUOTA_WARMUP_POLL_LIMIT) return
+    this.warmupTimer = setTimeout(() => {
+      this.warmupTimer = undefined
+      if (this.disposed) return
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      this.warmupPolls += 1
+      void this.refresh()
+    }, QUOTA_WARMUP_POLL_MS)
   }
 
   start(): () => void {
@@ -114,7 +153,7 @@ export class NeuralwattClient {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
       if (this.inflight) return
       void this.refresh()
-    }, 20_000)
+    }, STATE_POLL_MS)
     if (typeof document !== 'undefined') {
       this.visibilityHandler = () => { if (document.visibilityState === 'visible') void this.refresh() }
       document.addEventListener('visibilitychange', this.visibilityHandler)
@@ -126,6 +165,8 @@ export class NeuralwattClient {
     this.disposed = true
     if (this.timer !== undefined) clearInterval(this.timer)
     this.timer = undefined
+    if (this.warmupTimer !== undefined) clearTimeout(this.warmupTimer)
+    this.warmupTimer = undefined
     if (this.visibilityHandler && typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.visibilityHandler)
     this.visibilityHandler = undefined
   }

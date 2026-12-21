@@ -4,6 +4,90 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Settings → Neuralwatt → Appearance → Usage bars → Barber-shop hatch**
+  (on by default): gives unfilled quota and usage bar tracks the diagonal
+  hatched pattern from Neuralwatt's energy-pricing bars. The optional track
+  styling applies across the plugin in both interface themes, with colours
+  derived from the active palette.
+- **TPS (decode)** in the sidebar footer and composer quota popover, replacing
+  the average tok/s figure there. Like stats.alde.sh's decode throughput, it is
+  output tokens divided by the time between the first and last streamed
+  content chunk — excluding time to first token — aggregated as the median per
+  request. The footers show only the number; hovering it shows the
+  **TPS (decode)** tooltip. Requests without a measured streaming window show
+  `—`.
+- The usage dashboard adds a **TPS (decode)** overview card (median with
+  peak/low) beside **Median E2E tok/s**, and a **TPS (decode)** option in the
+  Daily activity metric switcher. Decode samples are aggregated per day
+  independently from end-to-end samples.
+- The sidebar **Quota** card now shows the last successful quota snapshots
+  immediately when DSH starts, dimmed at half opacity with a refreshing note,
+  instead of an empty loading state. The latest data replaces them as soon as
+  the first live refresh completes; while waiting, the client checks for it
+  every 1.5 seconds (up to 30 times) before returning to normal polling.
+
+### Changed
+
+- In the sidebar **Quota** card and the composer quota popover, the whole
+  quota-metrics group — from **Period allowance** down through **Credits** —
+  is now one clickable target that opens the usage dashboard, not just the
+  **Credits** row. Every metric row shows its own disclosure chevron so the
+  affordance matches the full clickable area.
+- Throughput statistics now report the **median** per-request rate instead of
+  the arithmetic mean, so a single outlier no longer skews the dashboard.
+  End-to-end tok/s is measured from sending the request to the last generated
+  token (including time to first token); records now also keep `ttftMs` and
+  `decodeMs` so decode TPS can be computed separately. The dashboard labels
+  the metric **Median E2E tok/s** / **E2E tok/s**.
+- Every Daily activity graph now uses the same plain bar-chart style: the
+  **E2E Tok/s** and **TPS (decode)** views plot each day's median as bars
+  instead of the distinct line/range/point chart, and hovering a throughput bar
+  shows that day's peak, median and low. Bar width, spacing and highlight
+  colours match the Tokens, Cost, Energy and Requests graphs.
+- **Usage by Model** and **Live Accounts** on the usage dashboard now each
+  occupy their own full-width row instead of sharing a two-column layout, and
+  the overview row keeps all seven KPI cards on one line on desktop.
+- When the usage dashboard's seven KPI cards cannot fit on one line, they now
+  wrap into balanced rows that grow to fill the dashboard width. On narrow
+  pages they stack in a single full-width column.
+- Transport now defaults to HTTP (SSE). The Advanced → Connection **Transport**
+  selector is hidden for now until Neuralwatt supports WebSocket; any
+  previously saved WebSocket choice resolves to HTTP. With Transport hidden,
+  the **Proxy address (HTTP)** field now spans the connection card's width.
+- Quota refreshes are less aggressive: `/v1/quota` requests are paced at least
+  1.1 seconds apart across all accounts, successful snapshots are cached for
+  60 seconds, failed refreshes back off exponentially (honouring
+  `Retry-After`), the client polls `/state` every 60 seconds instead of 20,
+  and `/state` reads no longer trigger quota checks. Adding an account reuses
+  the snapshot returned by key verification instead of requesting `/quota`
+  again immediately.
+
+### Fixed
+
+- Streamed requests now record their energy use. Neuralwatt sends energy as an
+  SSE comment before `[DONE]`; the parser discarded comments, so every streamed
+  request was stored without energy and the dashboard showed `0 kWh`. When the
+  stream omits that measurement, the plugin now recovers the measured energy in
+  the background from Neuralwatt's per-request usage API and updates the ledger
+  and dashboard.
+- Transient quota refresh failures no longer show `Quota refresh failed` in the
+  sidebar and other plugin surfaces while the previous snapshot is still
+  usable. The error is surfaced only after five consecutive failures for the
+  same account, and clears after a successful refresh.
+- Button labels are readable again in dark mode on the settings Overview and
+  Advanced tabs. Primary, ghost and danger button variants now keep their
+  intended foreground colour instead of inheriting near-white body text over
+  pale button backgrounds.
+- Overlapping requests now keep their own usage telemetry. Previously a
+  concurrently started stream could overwrite the shared telemetry slot and
+  record a zero-token entry with no finish reason, producing a `0 tok/s` low.
+- Zero-output requests are excluded from throughput statistics (median, peak
+  and low), so they no longer drag the reported tok/s down.
+
 ## [0.2.10] - 2026-12-20
 
 ### Added

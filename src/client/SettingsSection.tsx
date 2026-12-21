@@ -63,7 +63,8 @@ export function SettingsSection(props: SettingsSectionInjected) {
   const hostOutdated = UI_VERSION !== 'dev' && state.version !== UI_VERSION
 
   return (
-    <div className="nw-root" data-nw-scheme={scheme} data-nw-theme={state.config.theme}>
+    <div className="nw-root" data-nw-scheme={scheme} data-nw-theme={state.config.theme}
+      data-nw-bars={state.config.barberShopBars ? 'hatched' : undefined}>
       <div className="nw-settings">
         <div className="nw-settings__head">
           <div>

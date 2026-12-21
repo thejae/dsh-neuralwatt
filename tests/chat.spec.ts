@@ -75,6 +75,18 @@ describe('SSE parser', () => {
     out.push(...parser.flush())
     expect(out).toEqual(['{"a":1}', 'line1\nline2'])
   })
+
+  it('surfaces named comments without treating them as data', () => {
+    const comments: string[] = []
+    const parser = new SseParser(comment => comments.push(comment))
+    const out = [
+      ...parser.push(': keepalive\r\n\r\n: energy {"energy_'),
+      ...parser.push('joules":12.5}\r\n\r\ndata: {"ok":true}\n\n'),
+      ...parser.flush(),
+    ]
+    expect(out).toEqual(['{"ok":true}'])
+    expect(comments).toEqual(['keepalive', 'energy {"energy_joules":12.5}'])
+  })
 })
 
 describe('stream decoder', () => {

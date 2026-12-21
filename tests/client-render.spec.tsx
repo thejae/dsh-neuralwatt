@@ -21,8 +21,9 @@ const t = (key: string, params?: Record<string, string | number>) => params ? `$
 function makeState(patch: Partial<NeuralwattConfig> = {}): AppState {
   const now = Date.now()
   const records: UsageRecord[] = [
-    { at: now - 60_000, accountId: 'acc1', accountName: 'Main Account', model: 'deepseek-v4.1-flash', inputTokens: 40_000, outputTokens: 2_000, cachedTokens: 60_000, costUsd: 0.0132, energyKwh: 0.0005, durationMs: 4200 },
-    { at: now - 2 * 86_400_000, accountId: 'acc1', accountName: 'Main Account', model: 'deepseek-v4.1-flash', inputTokens: 10_000, outputTokens: 500, cachedTokens: 5_000, costUsd: 0.002, energyKwh: 0.0001, durationMs: 2500 },
+    // End-to-end 476 tok/s and 200 tok/s; decode-only (TTFT excluded) 571 tok/s and 227 tok/s.
+    { at: now - 60_000, accountId: 'acc1', accountName: 'Main Account', model: 'deepseek-v4.1-flash', inputTokens: 40_000, outputTokens: 2_000, cachedTokens: 60_000, costUsd: 0.0132, energyKwh: 0.0005, durationMs: 4200, ttftMs: 700, decodeMs: 3500 },
+    { at: now - 2 * 86_400_000, accountId: 'acc1', accountName: 'Main Account', model: 'deepseek-v4.1-flash', inputTokens: 10_000, outputTokens: 500, cachedTokens: 5_000, costUsd: 0.002, energyKwh: 0.0001, durationMs: 2500, ttftMs: 300, decodeMs: 2200 },
   ]
   const analytics = buildAnalytics(records, { range: '30d', now })
   const quota = { ...sampleQuota, fetchedAt: now }
@@ -122,6 +123,11 @@ describe('client components render server-side without crashing', () => {
     const appearance = renderToStaticMarkup(<AppearanceTab {...props} />)
     expect(appearance).toContain('usageDisplayLabel')
     expect(appearance).toContain('showSidebar')
+    expect(appearance).toContain('barsSection')
+    expect(appearance).toContain('barberShopBars')
+    expect(appearance).toContain('barsPreviewLabel')
+    expect(appearance).toContain('role="switch" aria-checked="true" aria-label="barberShopBars"')
+    expect(appearance).toContain('data-nw-bars="hatched"')
     for (const mode of ['modeAuto', 'modeAlways', 'modeOff']) expect(appearance).toContain(mode)
     for (const theme of ['themeSection', 'themeNeuralwatt', 'themeHarness', 'themePreviewPeriod', 'themePreviewPill']) expect(appearance).toContain(theme)
     expect(appearance.match(/class="nw-theme-card"/g)?.length).toBe(2)
@@ -135,12 +141,61 @@ describe('client components render server-side without crashing', () => {
     expect(appearance.match(/role="radio" aria-checked="true"/g)?.length).toBe(2)
 
     const advanced = renderToStaticMarkup(<AdvancedTab {...props} />)
-    for (const label of ['gatewayUrl', 'transportLabel', 'proxyLabel', 'refreshMinutes', 'streamIdleTimeout', 'requestPrepTimeout', 'requestTimeout', 'retryMode', 'maxRetries', 'maxRetryDelay']) {
+    for (const label of ['gatewayUrl', 'proxyLabel', 'refreshMinutes', 'streamIdleTimeout', 'requestPrepTimeout', 'requestTimeout', 'retryMode', 'maxRetries', 'maxRetryDelay']) {
       expect(advanced).toContain(label)
     }
+    // The Transport selector is hidden for now while Neuralwatt only offers HTTP SSE.
+    expect(advanced).not.toContain('transportLabel')
+    expect(advanced).not.toContain('transportWebsocket')
+    expect(advanced).not.toContain('transportHttp')
     expect(advanced).toContain('https://api.neuralwatt.com/v1')
     expect(advanced).toContain('value="300000"')
     expect(advanced).toContain('value="1800000"')
+  })
+
+  it('hatches unfilled usage bars on every surface by default and only when enabled', () => {
+    const off = makeState({ barberShopBars: false })
+    const on = makeState()
+    const offClient = fakeClient(off)
+    const onClient = fakeClient(on)
+
+    const offSettings = renderToStaticMarkup(<SettingsSection client={offClient} t={t} initialTab="appearance" />)
+    expect(offSettings).not.toContain('data-nw-bars="hatched"')
+    expect(offSettings).toContain('role="switch" aria-checked="false" aria-label="barberShopBars"')
+    const settings = renderToStaticMarkup(<SettingsSection client={onClient} t={t} initialTab="appearance" />)
+    expect(settings).toContain('data-nw-bars="hatched"')
+    // The setting root and both theme-preview thumbnails carry the hatch.
+    expect(settings.match(/data-nw-bars="hatched"/g)?.length).toBe(3)
+    expect(settings).toContain('role="switch" aria-checked="true" aria-label="barberShopBars"')
+    expect(settings).toContain('class="nw-bar nw-bar--lg"')
+
+    const sidebar = renderToStaticMarkup(<SidebarCard client={onClient} t={t} wide />)
+    expect(sidebar).toContain('data-nw-bars="hatched"')
+    const directory = { subscribe: () => () => {}, getSnapshot: () => ({ current: { provider: 'neuralwatt', model: 'deepseek-v4.1-flash' }, pending: null, status: 'ready' }) }
+    const pill = renderToStaticMarkup(<ComposerUsage client={onClient} t={t} sessionId="s1" directory={directory} />)
+    expect(pill).toContain('data-nw-bars="hatched"')
+    const page = renderToStaticMarkup(<PluginPage client={onClient} t={t} />)
+    expect(page).toContain('data-nw-bars="hatched"')
+
+    // Track colours and stripes match the Neuralwatt portal's pricing bars.
+    expect(PLUGIN_CSS).toContain('--nw-bar-hatch: hsla(50, 60%, 98%, 0.16)')
+    expect(PLUGIN_CSS).toContain('--nw-bar-hatch-gap: hsla(50, 60%, 98%, 0.05)')
+    expect(PLUGIN_CSS).toContain('--nw-bar-edge: hsla(50, 60%, 98%, 0.22)')
+    expect(PLUGIN_CSS).toContain('background: repeating-linear-gradient(135deg, var(--nw-bar-hatch) 0 2px, var(--nw-bar-hatch-gap) 2px 7px)')
+    expect(PLUGIN_CSS).toMatch(/\.nw-root\[data-nw-bars="hatched"\] \.nw-bar,\s*\.nw-root\[data-nw-bars="hatched"\] \.nw-pill__track/)
+  })
+
+  it('keeps quota bars at their intrinsic height inside stretched metric rows', () => {
+    // Grid rows equalise the height of their metrics; the bar must not absorb that extra space.
+    expect(PLUGIN_CSS).toContain('.nw-bar { position: relative; height: 6px; border-radius: 999px; background: var(--nw-track); overflow: hidden; flex: 1 1 auto; min-width: 24px; }')
+    expect(PLUGIN_CSS).toContain('.nw-quota-row > .nw-bar { flex: 0 0 auto; }')
+  })
+
+  it('scrolls the quota popover vertically without exposing a horizontal scrollbar', () => {
+    const popover = PLUGIN_CSS.match(/\.nw-pop\s*\{([^}]*)\}/)?.[1] ?? ''
+    expect(popover).toMatch(/overflow-y:\s*auto/)
+    expect(popover).toMatch(/overflow-x:\s*hidden/)
+    expect(popover).not.toMatch(/overflow:\s*auto/)
   })
 
   it('renders sidebar quota, composer pill and dashboard page', () => {
@@ -174,10 +229,10 @@ describe('client components render server-side without crashing', () => {
     expect(page).toContain('Main Account')
   })
 
-  it('renders the sidebar footer and a clickable Credits row according to the saved account count', () => {
+  it('renders the sidebar footer and one clickable quota group according to the saved account count', () => {
     const state = makeState()
     const two = renderToStaticMarkup(<SidebarCard client={fakeClient(state)} t={t} wide />)
-    expect(two.startsWith('<div class="nw-root nw-sidebar-root" data-nw-scheme="dark" data-nw-theme="neuralwatt">')).toBe(true)
+    expect(two.startsWith('<div class="nw-root nw-sidebar-root" data-nw-scheme="dark" data-nw-theme="neuralwatt" data-nw-bars="hatched">')).toBe(true)
     expect(two).toContain('<div class="nw-sidebar">')
     expect(two).toContain('<div class="nw-sidebar__tabs">')
     expect(two).not.toContain('usageDashboardLink')
@@ -185,19 +240,31 @@ describe('client components render server-side without crashing', () => {
     const foot = two.slice(two.indexOf('nw-sidebar__foot'))
     expect(foot).toContain('updated:')
     expect(foot).toContain('class="nw-updated"')
-    expect(foot).toContain('class="nw-foot-rate"')
-    expect(foot).toContain('avgShort')
-    expect(foot).toContain('338 tok/s')
+    expect(foot).toContain('class="nw-foot-rate nw-num"')
+    // Footer shows only the median decode TPS number (with a hover tooltip), not end-to-end tok/s.
+    expect(foot).not.toContain('tpsDecodeShort')
+    expect(foot).toContain('decodeTokPerSecHint')
+    expect(foot).toContain('399 tok/s')
+    expect(foot).not.toContain('338 tok/s')
+    expect(two).toContain('<span class="nw-foot-rate nw-num" title="decodeTokPerSecHint">399 tok/s</span>')
     expect(foot).toContain('poolSummary')
     // Updated time appears once, after the metric rows, inside the footer.
     expect(two.match(/updated:/g)?.length).toBe(1)
     expect(two.indexOf('updated:')).toBeGreaterThan(two.indexOf('nw-sidebar__foot'))
-    // Only the Credits row is a clickable button opening the dashboard.
-    expect(two.match(/nw-quota-row--clickable/g)?.length).toBe(1)
-    expect(two).toContain('aria-label="Credits — openDashboardAria"')
-    expect(two).toContain('title="openDashboardAria"')
-    expect(two).toContain('class="nw-quota-row nw-quota-row--clickable"')
-    expect(two.slice(two.indexOf('nw-quota-row--clickable')).indexOf('Credits')).toBeGreaterThanOrEqual(0)
+    // The whole quota group, from the first allowance row through Credits, is one button opening the dashboard.
+    expect(two.match(/nw-quota-group--clickable/g)?.length).toBe(1)
+    expect(two).not.toContain('nw-quota-row--clickable')
+    const groupStart = two.indexOf('nw-quota-group--clickable')
+    expect(two.slice(0, groupStart)).toContain('<button type="button" class="nw-quota-group ')
+    const group = two.slice(groupStart, two.indexOf('</button>', groupStart))
+    expect(group).toContain('aria-label="openDashboardAria"')
+    expect(group).toContain('title="openDashboardAria"')
+    expect(group.indexOf('Period allowance')).toBeGreaterThan(0)
+    expect(group).toContain('Daily free energy')
+    expect(group).toContain('Credits')
+    expect(two.match(/class="nw-quota-row"/g)?.length).toBe(3)
+    // Every metric row carries the same disclosure chevron, since the whole group is clickable.
+    expect(group.match(/nw-quota-row__chevron/g)?.length).toBe(3)
 
     const singleState = makeState()
     singleState.accounts = [singleState.accounts[0]!]
@@ -205,14 +272,46 @@ describe('client components render server-side without crashing', () => {
     expect(single).not.toContain('poolSummary')
     expect(single.match(/updated:/g)?.length).toBe(1)
     expect(single).toContain('nw-sidebar__foot')
-    expect(single.match(/nw-quota-row--clickable/g)?.length).toBe(1)
-    expect(single).toContain('aria-label="Credits — openDashboardAria"')
+    expect(single.match(/nw-quota-group--clickable/g)?.length).toBe(1)
+    expect(single).toContain('aria-label="openDashboardAria"')
     // The card and its root fill the host sidebar width and adapt to narrow columns.
     expect(PLUGIN_CSS).toMatch(/\.nw-sidebar-root\s*\{[^}]*width:\s*100%/)
     expect(PLUGIN_CSS).toMatch(/\.nw-sidebar\s*\{[^}]*width:\s*100%/)
     expect(PLUGIN_CSS).toMatch(/\.nw-sidebar\s*\{[^}]*min-width:\s*0/)
     expect(PLUGIN_CSS).toContain('container-type: inline-size')
     expect(PLUGIN_CSS).toContain('@container (max-width: 250px)')
+  })
+
+  it('dims the sidebar quota while cached data awaits a live refresh', () => {
+    const state = makeState()
+    const live = renderToStaticMarkup(<SidebarCard client={fakeClient(state)} t={t} wide />)
+    expect(live).not.toContain('nw-sidebar__cache-note')
+    expect(live).not.toContain('nw-quota-view--cached')
+    expect(live).not.toContain('showingCachedQuota')
+    expect(live).not.toContain('data-nw-cached')
+
+    state.accounts[0] = { ...state.accounts[0]!, quotaStale: true }
+    const stale = renderToStaticMarkup(<SidebarCard client={fakeClient(state)} t={t} wide />)
+    // The cached values are already on screen, dimmed, with a calm status note.
+    for (const text of ['Period allowance', 'Daily free energy', 'Credits']) expect(stale).toContain(text)
+    expect(stale).toContain('<div class="nw-sidebar__cache-note" role="status"><span class="nw-spinner" aria-hidden="true"></span><span>showingCachedQuota</span></div>')
+    expect(stale).toContain('<div class="nw-quota-view nw-quota-view--cached" data-nw-cached="true">')
+    expect(stale.indexOf('nw-sidebar__cache-note')).toBeLessThan(stale.indexOf('nw-quota-view--cached'))
+    expect(stale.indexOf('nw-quota-view--cached')).toBeLessThan(stale.indexOf('nw-quota-group--clickable'))
+    expect(stale).toContain('nw-quota-group--clickable')
+
+    // A stale flag without any cached metrics still shows the normal loading state.
+    const pending = makeState()
+    pending.accounts[0] = { ...pending.accounts[0]!, quota: null, quotaSummary: null, quotaStale: true }
+    const loading = renderToStaticMarkup(<SidebarCard client={fakeClient(pending)} t={t} wide />)
+    expect(loading).not.toContain('showingCachedQuota')
+    expect(loading).not.toContain('nw-quota-view--cached')
+    expect(loading).toContain('quotaLoading')
+
+    // Dimming is a smooth, reduced-opacity cue in the sidebar body.
+    expect(PLUGIN_CSS).toContain('.nw-quota-view { transition: opacity 160ms ease; }')
+    expect(PLUGIN_CSS).toContain('.nw-quota-view--cached { opacity: 0.5; }')
+    expect(PLUGIN_CSS).toContain('.nw-sidebar__cache-note { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; color: var(--nw-fg3); font-size: 11.5px; line-height: 1.4; }')
   })
 
   it('puts a separator with breathing room between the tabs and the Trend range control', () => {
@@ -242,26 +341,36 @@ describe('client components render server-side without crashing', () => {
     const html = renderToStaticMarkup(
       <QuotaPopoverBody
         account={account} accounts={[account]} pinned={false} busyId={null} pinError={null} refreshing={false}
-        t={t} now={Date.now()} avgTokensPerSecond={state.analytics.totals.avgTokensPerSecond} onPin={() => {}} onRefresh={() => {}} onOpenDashboard={() => {}}
+        t={t} now={Date.now()} decodeTokensPerSecond={state.analytics.totals.medianDecodeTokensPerSecond} onPin={() => {}} onRefresh={() => {}} onOpenDashboard={() => {}}
       />,
     )
     expect(html).not.toContain('sessionAccount')
     expect(html).not.toContain('perChatHint')
     expect(html).not.toContain('nw-pop__section')
     expect(html).not.toContain('liveQuota')
-    // The updated time appears once, and inside the footer beside the average tok/s.
+    // The updated time appears once, and inside the footer beside the TPS number.
     expect(html.match(/updated:/g)?.length).toBe(1)
     const footer = html.slice(html.indexOf('nw-pop__foot'))
     expect(footer).toContain('updated:')
     expect(footer).toContain('class="nw-updated"')
-    expect(footer).toContain('class="nw-foot-rate"')
-    expect(footer).toContain('avgShort')
-    expect(footer).toContain('338 tok/s')
+    expect(footer).toContain('class="nw-foot-rate nw-num"')
+    expect(footer).not.toContain('tpsDecodeShort')
+    expect(footer).toContain('decodeTokPerSecHint')
+    expect(footer).toContain('399 tok/s')
+    expect(html).toContain('<span class="nw-foot-rate nw-num" title="decodeTokPerSecHint">399 tok/s</span>')
     expect(html).not.toContain('usageDashboard')
-    // The Credits row is the only clickable metric row and opens the dashboard.
-    expect(html.match(/nw-quota-row--clickable/g)?.length).toBe(1)
-    expect(html).toContain('aria-label="Credits — openDashboardAria"')
-    expect(html).toContain('title="openDashboardAria"')
+    // One clickable button wraps all metric rows and opens the dashboard.
+    expect(html.match(/nw-quota-group--clickable/g)?.length).toBe(1)
+    expect(html).not.toContain('nw-quota-row--clickable')
+    const groupStart = html.indexOf('nw-quota-group--clickable')
+    expect(html.slice(0, groupStart)).toContain('<button type="button" class="nw-quota-group ')
+    const group = html.slice(groupStart, html.indexOf('</button>', groupStart))
+    expect(group).toContain('aria-label="openDashboardAria"')
+    expect(group).toContain('title="openDashboardAria"')
+    expect(group.indexOf('Period allowance')).toBeGreaterThan(0)
+    expect(group.indexOf('Credits')).toBeGreaterThan(0)
+    expect(html.match(/class="nw-quota-row"/g)?.length).toBe(3)
+    expect(group.match(/nw-quota-row__chevron/g)?.length).toBe(3)
     // A single saved account still shows its quota metrics and status.
     expect(html).toContain('Credits')
     expect(html).toContain('Period allowance')
@@ -275,7 +384,7 @@ describe('client components render server-side without crashing', () => {
     const html = renderToStaticMarkup(
       <QuotaPopoverBody
         account={primary!} accounts={[primary!, { ...backup!, enabled: true }]} pinned busyId={null} pinError={null} refreshing={false}
-        t={t} now={Date.now()} avgTokensPerSecond={state.analytics.totals.avgTokensPerSecond} onPin={() => {}} onRefresh={() => {}} onOpenDashboard={() => {}}
+        t={t} now={Date.now()} decodeTokensPerSecond={state.analytics.totals.medianDecodeTokensPerSecond} onPin={() => {}} onRefresh={() => {}} onOpenDashboard={() => {}}
       />,
     )
     expect(html).toContain('sessionAccount')
@@ -297,46 +406,104 @@ describe('client components render server-side without crashing', () => {
     const html = renderToStaticMarkup(
       <QuotaPopoverBody
         account={account} accounts={[account]} pinned={false} busyId={null} pinError={null} refreshing={false}
-        t={t} now={Date.now()} avgTokensPerSecond={null} onPin={() => {}} onRefresh={() => {}} onOpenDashboard={() => {}}
+        t={t} now={Date.now()} decodeTokensPerSecond={null} onPin={() => {}} onRefresh={() => {}} onOpenDashboard={() => {}}
       />,
     )
     const footer = html.slice(html.indexOf('nw-pop__foot'))
     expect(footer).toContain('liveQuota')
     expect(footer).not.toContain('updated:')
-    expect(footer).toContain('avgShort')
+    expect(footer).not.toContain('tpsDecodeShort')
+    expect(footer).toContain('decodeTokPerSecHint')
     expect(footer).toContain('—')
   })
 
-  it('shows tok/s in the overview cards, recent requests and the daily activity speed graph', () => {
+  it('shows end-to-end and decode tok/s in the overview cards, recent requests and the daily activity graphs', () => {
     const state = makeState()
     const client = fakeClient(state)
     const page = renderToStaticMarkup(
       <PluginPage client={client} t={t} initialRange="30d" initialReport={state.analytics} />,
     )
-    // Average tok/s card follows Energy and Cache hit rate, with peak/low in the subcaption.
+    // Median end-to-end tok/s card follows Energy and Cache hit rate, with peak/low in the subcaption.
     expect(page.indexOf('kpiCache')).toBeGreaterThan(page.indexOf('kpiEnergy'))
     expect(page.indexOf('kpiTokPerSec')).toBeGreaterThan(page.indexOf('kpiCache'))
+    expect(page.indexOf('kpiTpsDecode')).toBeGreaterThan(page.indexOf('kpiTokPerSec'))
     expect(page).toContain('kpiTokPerSec')
+    expect(page).toContain('kpiTpsDecode')
     expect(page).toContain('kpiPeakLow')
     expect(page).toContain('338 tok/s')
+    expect(page).toContain('399 tok/s')
+    expect(page).toContain('title="tokPerSecHint"')
+    expect(page).toContain('title="decodeTokPerSecHint"')
     // Recent requests include a per-request tok/s column.
     expect(page).toContain('columnTokPerSec')
     expect(page).toContain('476 tok/s')
-    // The Daily activity metric switcher gains a Tok/s view.
+    // The Daily activity metric switcher gains end-to-end and decode throughput views.
     expect(page).toContain('metricTokPerSec')
+    expect(page).toContain('metricTpsDecode')
+
+    const chartOf = (markup: string): string => {
+      const start = markup.indexOf('<svg class="nw-chart"')
+      return markup.slice(start, markup.indexOf('</svg>', start) + '</svg>'.length)
+    }
+    const barWidths = (markup: string): string[] => [...chartOf(markup).matchAll(/<rect x="[^"]+" y="[^"]+" width="([^"]+)" height="[^"]+" rx=/g)].map(match => match[1]!)
 
     const speed = renderToStaticMarkup(
       <PluginPage client={client} t={t} initialRange="30d" initialReport={state.analytics} initialMetric="speed" />,
     )
+    const speedChart = chartOf(speed)
     expect(speed).toContain('aria-label="dailyActivity — metricTokPerSec"')
-    expect(speed.match(/nw-legend-swatch--peak/g)?.length).toBe(1)
-    expect(speed.match(/nw-legend-swatch--avg/g)?.length).toBe(1)
-    expect(speed.match(/nw-legend-swatch--low/g)?.length).toBe(1)
-    expect(speed).toContain('speedPeak')
-    expect(speed).toContain('speedAverage')
-    expect(speed).toContain('speedLow')
-    expect(speed).toContain('476 tok/s')
-    expect(speed).toContain('200 tok/s')
+    // Throughput uses the same plain bars as the other metrics: no range lines or point markers.
+    expect(speed).not.toContain('nw-legend-swatch--')
+    expect(speedChart).not.toContain('<circle')
+    expect(speedChart).not.toContain('<path')
+    expect(speedChart).not.toContain('stroke-dasharray="3 3"')
+    expect(speedChart.match(/<rect x=/g)?.length).toBeGreaterThan(0)
+    // Bars plot the median while the hover tooltip repeats that bucket's peak/median/low.
+    expect(speedChart).toContain('speedPeak')
+    expect(speedChart).toContain('speedMedian')
+    expect(speedChart).toContain('speedLow')
+    expect(speedChart).toContain('476 tok/s')
+    expect(speedChart).toContain('200 tok/s')
+    expect(speedChart).toContain('speedPeak 476 tok/s · speedMedian 476 tok/s · speedLow 476 tok/s')
+    expect(speedChart).toContain('speedPeak 200 tok/s · speedMedian 200 tok/s · speedLow 200 tok/s')
+
+    const decode = renderToStaticMarkup(
+      <PluginPage client={client} t={t} initialRange="30d" initialReport={state.analytics} initialMetric="decode" />,
+    )
+    const decodeChart = chartOf(decode)
+    expect(decode).toContain('aria-label="dailyActivity — metricTpsDecode"')
+    expect(decodeChart).toContain('speedPeak 571 tok/s · speedMedian 571 tok/s · speedLow 571 tok/s')
+    expect(decodeChart).toContain('speedPeak 227 tok/s · speedMedian 227 tok/s · speedLow 227 tok/s')
+    expect(decode).not.toContain('nw-legend-swatch--')
+    expect(decodeChart).not.toContain('<circle')
+    expect(decodeChart).not.toContain('<path')
+    expect(decodeChart).not.toContain('stroke-dasharray="3 3"')
+    // Tokens, end-to-end speed and decode speed all draw bars of identical width.
+    expect(barWidths(speed).length).toBeGreaterThan(0)
+    expect(barWidths(speed).length).toBe(barWidths(page).length)
+    expect(barWidths(speed)).toEqual(barWidths(page))
+    expect(barWidths(decode)).toEqual(barWidths(page))
+  })
+
+  it('stacks Live Accounts and Usage by Model at full page width', () => {
+    const state = makeState()
+    const page = renderToStaticMarkup(
+      <PluginPage client={fakeClient(state)} t={t} initialRange="30d" initialReport={state.analytics} />,
+    )
+    expect(page).toContain('aria-label="modelBreakdown"')
+    expect(page).toContain('aria-label="liveAccounts"')
+    expect(page).not.toContain('nw-two-col')
+    expect(page.indexOf('aria-label="modelBreakdown"')).toBeLessThan(page.indexOf('aria-label="liveAccounts"'))
+    // Each panel is a direct child of the page column, so it stretches to the full inner width.
+    expect(page).toMatch(/<\/section><section class="nw-card nw-panel" aria-label="modelBreakdown">/)
+    expect(page).toMatch(/<\/section><section class="nw-card nw-panel" aria-label="liveAccounts">/)
+    expect(PLUGIN_CSS).not.toContain('nw-two-col')
+    expect(PLUGIN_CSS).toMatch(/\.nw-page__inner\s*\{[^}]*display:\s*flex[^}]*flex-direction:\s*column/)
+    // KPI cards grow to share each line and balance wrapped rows; narrow pages stack them.
+    expect(PLUGIN_CSS).toMatch(/\.nw-page__inner\s*\{[^}]*container:\s*nw-page\s*\/\s*inline-size/)
+    expect(PLUGIN_CSS).toMatch(/\.nw-kpis\s*\{[^}]*display:\s*flex[^}]*flex-wrap:\s*wrap;\s*flex-wrap:\s*balance/)
+    expect(PLUGIN_CSS).toMatch(/\.nw-kpi\s*\{[^}]*flex:\s*1 1 140px/)
+    expect(PLUGIN_CSS).toMatch(/@container nw-page \(inline-size < 440px\)\s*\{[^}]*\.nw-kpis\s*\{[^}]*display:\s*grid/)
   })
 
   it('shows an empty-account state gracefully', () => {
@@ -350,5 +517,12 @@ describe('client components render server-side without crashing', () => {
     const directory = { subscribe: () => () => {}, getSnapshot: () => ({ current: { provider: 'neuralwatt', model: 'deepseek-v4.1-flash' }, pending: null, status: 'ready' }) }
     const pill = renderToStaticMarkup(<ComposerUsage client={client} t={t} sessionId="s1" directory={directory} />)
     expect(pill).toContain('pillSetup')
+  })
+
+  it('keeps button variant colours above the inherited base button colour', () => {
+    // `.nw-root button { color: inherit }` used to outrank `.nw-btn--primary`,
+    // painting near-white text on the pale dark-mode primary button.
+    expect(PLUGIN_CSS).not.toMatch(/\.nw-root button\s*\{[^}]*\bcolor\s*:/)
+    expect(PLUGIN_CSS).toMatch(/\.nw-btn--primary\s*\{[^}]*color:\s*var\(--nw-accent-contrast\)/)
   })
 })

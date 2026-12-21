@@ -176,10 +176,12 @@ function makeRecords(): UsageRecord[] {
       const at = i === counts.length - 1
         ? todayStart.getTime() + Math.floor(elapsedToday * (0.1 + rand() * 0.8))
         : dayStart + (8 + Math.floor(rand() * 11)) * HOUR + Math.floor(rand() * 59) * MINUTE
+      const ttftMs = 180 + Math.floor(rand() * 500)
+      const decodeMs = 900 + Math.floor(rand() * 3800)
       records.push({
         at: Math.min(at, NOW - MINUTE), accountId: account.id, accountName: account.name, model: modelId, requestedModel: modelId,
-        inputTokens, outputTokens, cachedTokens, costUsd, energyKwh, durationMs: 1200 + Math.floor(rand() * 4200),
-        ttftMs: 180 + Math.floor(rand() * 500), finishReason: 'stop',
+        inputTokens, outputTokens, cachedTokens, costUsd, energyKwh, durationMs: ttftMs + decodeMs,
+        ttftMs, decodeMs, finishReason: 'stop',
       })
     }
   }
@@ -199,6 +201,7 @@ const config: NeuralwattConfig = {
   accounts: [mainAccount, researchAccount, teamAccount].map(account => ({ id: account.id, name: account.name, apiKeyEnv: account.ref, enabled: account.enabled })),
   knownModelIds: models.map(model => model.id),
   modelVisibility: { 'deepseek-v4.1-flash-flex': false, 'gemma-4-31b': false },
+  barberShopBars: true,
 }
 
 const state: AppState = {
@@ -276,11 +279,11 @@ function popoverHtml(): string {
   const body = renderToStaticMarkup(
     <QuotaPopoverBody
       account={mainAccount} accounts={[mainAccount, researchAccount]} pinned={false} busyId={null} pinError={null} refreshing={false}
-      t={t} now={Date.now()} avgTokensPerSecond={report30.totals.avgTokensPerSecond} onPin={() => {}} onRefresh={() => {}} onOpenDashboard={() => {}}
+    t={t} now={Date.now()} decodeTokensPerSecond={report30.totals.medianDecodeTokensPerSecond} onPin={() => {}} onRefresh={() => {}} onOpenDashboard={() => {}}
     />,
   )
   const pct = mainAccount.quotaSummary?.primary.usedPercent ?? 0
-  return `<div class="shot-popover"><div class="nw-root" data-nw-scheme="dark" data-nw-theme="neuralwatt">
+  return `<div class="shot-popover"><div class="nw-root" data-nw-scheme="dark" data-nw-theme="neuralwatt"${config.barberShopBars ? ' data-nw-bars="hatched"' : ''}>
     <div class="nw-pop">${body}</div>
     <div class="shot-popover__pillrow">
       <button type="button" class="nw-pill" data-tone="normal" aria-label="Neuralwatt usage 32%. Open quota details.">

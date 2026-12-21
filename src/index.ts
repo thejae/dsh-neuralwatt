@@ -261,6 +261,7 @@ export function apply(ctx: Context, raw?: unknown): void {
       try { stopAdapters() } catch { /* already removed */ }
       registration?.()
       registration = undefined
+      adapter.dispose()
       accounts.dispose()
       void http.dispose()
       void ledger.dispose()
@@ -319,8 +320,6 @@ export function apply(ctx: Context, raw?: unknown): void {
     state: async (query) => {
       const range = parseRange(query.get('range'))
       const locale = parseLocale(query.get('locale'))
-      // Warm the quota cache in the background so the first paint after idle is not empty.
-      void accounts.backgroundRefresh().catch(() => {})
       return buildState(range, locale)
     },
     analytics: async (query) => {

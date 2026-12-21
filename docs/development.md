@@ -11,7 +11,7 @@
 npm install
 npm run build       # bundles lib/index.js (Host) and lib/client.js (Client) with esbuild
 npm run typecheck   # tsc --noEmit
-npm test            # vitest: 51 tests
+npm test            # vitest: 88 tests
 npm run check       # manifest, exports, locale metadata, icon, bundle and UTF-8 hygiene
 npm run verify      # build + typecheck + tests + check
 npm run screenshots # regenerate assets/readme/*.png with fictional sample data
@@ -26,12 +26,14 @@ dev tool and is not part of `npm run verify`.
 
 | File | Covers |
 | --- | --- |
-| `tests/shared.spec.ts` | Quota and catalogue normalisation, visibility reconciliation, cost estimation, analytics buckets, settings validation (including `theme`), bulk model visibility helper, formatters |
+| `tests/shared.spec.ts` | Quota and catalogue normalisation, visibility reconciliation, cost estimation, analytics buckets, settings validation (including `theme` and `barberShopBars`), bulk model visibility helper, formatters |
 | `tests/chat.spec.ts` | OpenAI Chat Completions payload conversion, image handling, SSE parsing, stream decoder (reasoning, text, tool calls, usage, energy), non-streaming fallback |
 | `tests/adapter.spec.ts` | Live SSE streaming into DSH chunks, usage recording, account failover on 429, error mapping (401/402/400), empty response handling, WebSocket→SSE fallback, model listing/resolution, retry policies |
-| `tests/accounts.spec.ts` | Account add with key verification against `/v1/quota`, credential storage, headroom ranking, session pins/affinity, enable/remove cleanup, quota errors |
+| `tests/accounts.spec.ts` | Account add with key verification against `/v1/quota`, credential storage, headroom ranking, session pins/affinity, enable/remove cleanup, quota error suppression after five consecutive failures, request pacing and retry backoff |
+| `tests/client-polling.spec.ts` | Client quota warm-up polling while cached snapshots await a live refresh, retry limit, timer cleanup |
+| `tests/energy-reconcile.spec.ts` | Background recovery of missing streamed energy from the per-request usage API, unit conversion and ledger persistence |
 | `tests/migrate.spec.ts` | Legacy `llm-pi-ai` Neuralwatt provider migration plan (credential reference, custom gateway, existing pool) |
-| `tests/client-render.spec.tsx` | Server-render smoke pass for every UI surface and state: settings tabs and theme cards, sidebar footer/Credits button/separator, quota popover single vs multiple accounts, composer pill visibility, empty states |
+| `tests/client-render.spec.tsx` | Server-render smoke pass for every UI surface and state: settings tabs, theme cards and barber-shop bar option, sidebar footer/Credits button/separator, quota popover single vs multiple accounts, composer pill visibility, empty states |
 
 ## README screenshots
 
@@ -106,8 +108,8 @@ Not verified in the environment used for development:
   build shell had no `NEURALWATT_API_KEY`, so streaming, failover and quota
   parsing are tested against deterministic fixtures modelled on the documented
   API responses.
-- Live WebSocket streaming: Neuralwatt Cloud documents HTTP SSE only; the
-  fallback path is covered by tests.
+- Live WebSocket streaming: Neuralwatt Cloud documents HTTP SSE only and the
+  Transport selector is hidden for now; the fallback path is covered by tests.
 
 ## Conventions
 

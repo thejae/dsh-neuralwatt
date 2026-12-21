@@ -4,7 +4,8 @@ Every image on this page is rendered from the plugin's real React components
 with **fictional sample data** — invented account names (`Main Account`,
 `Research Pool`, `Team Shared`), demo key hints (`sk-…7Kq2`), sample quota
 figures and a generated usage history. None of it reflects a real Neuralwatt
-account.
+account. The sample configuration uses the default **Barber-shop hatch**
+so the hatched usage tracks are visible throughout the gallery.
 
 ## Usage dashboard
 
@@ -13,12 +14,13 @@ the composer quota popover.
 
 ![Usage dashboard with sample KPI cards, daily token chart, usage by model, live account quotas and recent requests](../assets/readme/usage-dashboard.png)
 
-With the **Tok/s** daily-activity metric selected, the graph plots the highest
-peak, average and lowest request rate for each day. The overview row ends with
-the **Avg tok/s** card (peak and low in its subcaption), and Recent requests
-includes an **Avg tok/s** column:
+With the **E2E Tok/s** daily-activity metric selected, the graph plots each
+day's median end-to-end request rate as a bar (hovering a bar reveals that
+day's peak, median and low). The overview row ends with the **Median E2E
+tok/s** and **TPS (decode)** cards (each with peak and low in its subcaption),
+and Recent requests includes an **E2E tok/s** column:
 
-![Usage dashboard with the Tok/s daily activity chart showing peak, average and low lines](../assets/readme/usage-dashboard-speed.png)
+![Usage dashboard with the E2E Tok/s daily activity bar chart and both throughput overview cards](../assets/readme/usage-dashboard-speed.png)
 
 ## Sidebar and composer
 
@@ -28,7 +30,9 @@ includes an **Avg tok/s** column:
 
 The composer usage pill with its quota popover open. With two saved accounts
 the per-chat switcher is shown; with only one saved account that section is
-hidden.
+hidden. The popover footer and the sidebar card footer show the median
+per-request decode throughput as a number (hover for the **TPS (decode)**
+tooltip), excluding time to first token.
 
 ![Composer usage pill and open quota popover with sample data](../assets/readme/quota-popover.png)
 
@@ -44,7 +48,7 @@ hidden.
 
 ### Appearance
 
-![Settings Appearance tab with Neuralwatt and DeepSeek Harness native theme preview cards](../assets/readme/settings-appearance.png)
+![Settings Appearance tab with Neuralwatt and DeepSeek Harness native theme preview cards, the Barber-shop hatch toggle and hatched usage bar previews](../assets/readme/settings-appearance.png)
 
 ### Advanced
 

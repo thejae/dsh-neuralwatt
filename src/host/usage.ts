@@ -54,6 +54,19 @@ export class UsageLedger {
   record(record: UsageRecord): void {
     this.items.push(record)
     if (this.items.length > MAX_RECORDS) this.items.splice(0, this.items.length - MAX_RECORDS)
+    this.changed()
+  }
+
+  /** Attach measured energy recovered after the chat response had already finished. */
+  addEnergy(record: UsageRecord, energy: { energyKwh: number; energyJoules: number }): boolean {
+    if (!this.items.includes(record)) return false
+    record.energyKwh = energy.energyKwh
+    record.energyJoules = energy.energyJoules
+    this.changed()
+    return true
+  }
+
+  private changed(): void {
     this.dirty = true
     if (this.timer !== undefined) clearTimeout(this.timer)
     this.timer = setTimeout(() => { this.timer = undefined; void this.flush() }, SAVE_DEBOUNCE_MS)

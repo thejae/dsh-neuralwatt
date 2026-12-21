@@ -155,11 +155,17 @@ export async function buildChatPayload(options: GenerateOptions, vision: VisionO
   return payload
 }
 
-/** Incremental Server-Sent Events decoder. Returns complete `data:` payloads. */
+/**
+ * Incremental Server-Sent Events decoder. Returns complete `data:` payloads.
+ * Named comments (for example Neuralwatt's `: energy {...}`) are exposed
+ * through the optional handler because they never become `data:` payloads.
+ */
 export class SseParser {
   private buffer = ''
   private dataLines: string[] = []
   private eventName: string | undefined
+
+  constructor(private readonly onComment?: (comment: string) => void) {}
 
   push(text: string): string[] {
     const out: string[] = []
@@ -191,7 +197,10 @@ export class SseParser {
       this.eventName = undefined
       return
     }
-    if (line.startsWith(':')) return
+    if (line.startsWith(':')) {
+      this.onComment?.(line.slice(1).trimStart())
+      return
+    }
     const colon = line.indexOf(':')
     const field = colon < 0 ? line : line.slice(0, colon)
     let value = colon < 0 ? '' : line.slice(colon + 1)

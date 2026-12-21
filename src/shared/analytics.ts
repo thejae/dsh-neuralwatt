@@ -21,7 +21,8 @@ export function rangeStart(range: AnalyticsRange, now = Date.now()): number {
 function emptyBucket(date: string, label: string): AnalyticsBucket {
   return {
     date, label, requests: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0, totalTokens: 0, costUsd: 0, energyKwh: 0,
-    avgTokensPerSecond: null, peakTokensPerSecond: null, lowTokensPerSecond: null,
+    medianTokensPerSecond: null, peakTokensPerSecond: null, lowTokensPerSecond: null,
+    medianDecodeTokensPerSecond: null, peakDecodeTokensPerSecond: null, lowDecodeTokensPerSecond: null,
   }
 }
 
@@ -30,24 +31,44 @@ export function recordTotalTokens(r: Pick<UsageRecord, 'inputTokens' | 'outputTo
 }
 
 /**
- * Output-token throughput for one recorded request: output tokens divided by
- * the end-to-end request duration. Returns null when the record has no positive
- * duration (for example a legacy entry), so untimed requests never distort the
- * throughput statistics.
+ * End-to-end output-token throughput for one recorded request: output tokens
+ * divided by the full request duration, from sending the request to the last
+ * generated token (so time to first token and inter-token pauses count).
+ * Returns null when the record has no positive duration or no output tokens,
+ * so untimed and zero-output requests never distort the statistics or show a
+ * misleading rate.
  */
 export function tokensPerSecond(r: Pick<UsageRecord, 'outputTokens' | 'durationMs'>): number | null {
   const durationMs = r.durationMs
   if (typeof durationMs !== 'number' || !Number.isFinite(durationMs) || durationMs <= 0) return null
   const outputTokens = typeof r.outputTokens === 'number' && Number.isFinite(r.outputTokens) ? Math.max(0, r.outputTokens) : 0
+  if (outputTokens <= 0) return null
   const rate = outputTokens / (durationMs / 1000)
-  return Number.isFinite(rate) ? rate : null
+  return Number.isFinite(rate) && rate > 0 ? rate : null
 }
 
-interface SpeedStats {
-  sum: number
-  count: number
-  peak: number
-  low: number
+/**
+ * Decode throughput (TPS) for one recorded request: output tokens divided by
+ * the time between the first and last streamed content chunk. Unlike the
+ * end-to-end rate it excludes time to first token and anything after the last
+ * token. Returns null when the record has no positive decode window (non-
+ * streamed, single-chunk or legacy records) or no output tokens.
+ */
+export function decodeTokensPerSecond(r: Pick<UsageRecord, 'outputTokens' | 'decodeMs'>): number | null {
+  const decodeMs = r.decodeMs
+  if (typeof decodeMs !== 'number' || !Number.isFinite(decodeMs) || decodeMs <= 0) return null
+  const outputTokens = typeof r.outputTokens === 'number' && Number.isFinite(r.outputTokens) ? Math.max(0, r.outputTokens) : 0
+  if (outputTokens <= 0) return null
+  const rate = outputTokens / (decodeMs / 1000)
+  return Number.isFinite(rate) && rate > 0 ? rate : null
+}
+
+/** Median of the numeric rates in `values`, or null when there are none. */
+export function median(values: readonly number[]): number | null {
+  if (values.length === 0) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  const mid = sorted.length >> 1
+  return sorted.length % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2
 }
 
 export interface BuildAnalyticsOptions {
@@ -84,7 +105,10 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
 
   const modelMap = new Map<string, ModelBreakdownRow>()
   const accountMap = new Map<string, AccountBreakdownRow>()
-  const speedByDay = new Map<string, SpeedStats>()
+  const speedByDay = new Map<string, number[]>()
+  const decodeByDay = new Map<string, number[]>()
+  const allSpeeds: number[] = []
+  const decodeSpeeds: number[] = []
   const recent: UsageRecord[] = []
   let requests = 0
   let inputTokens = 0
@@ -92,10 +116,6 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
   let cachedTokens = 0
   let costUsd = 0
   let energyKwh = 0
-  let speedSum = 0
-  let speedCount = 0
-  let speedPeak = 0
-  let speedLow = Number.POSITIVE_INFINITY
 
   for (const r of records) {
     if (r.at < from || r.at > to) continue
@@ -116,20 +136,28 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
 
     const dayKey = localDayKey(r.at)
     const speed = tokensPerSecond(r)
-    if (speed !== null) {
-      let stats = speedByDay.get(dayKey)
-      if (!stats) {
-        stats = { sum: 0, count: 0, peak: speed, low: speed }
-        speedByDay.set(dayKey, stats)
+    // Zero-output requests (for example a tool-only turn) have a raw rate of
+    // zero but are not throughput samples; including them drags the average
+    // and low down and paints the chart's low line at zero. The same applies
+    // to records without an observable decode window.
+    if (speed !== null && speed > 0) {
+      let rates = speedByDay.get(dayKey)
+      if (!rates) {
+        rates = []
+        speedByDay.set(dayKey, rates)
       }
-      stats.sum += speed
-      stats.count += 1
-      stats.peak = Math.max(stats.peak, speed)
-      stats.low = Math.min(stats.low, speed)
-      speedSum += speed
-      speedCount += 1
-      speedPeak = Math.max(speedPeak, speed)
-      speedLow = Math.min(speedLow, speed)
+      rates.push(speed)
+      allSpeeds.push(speed)
+    }
+    const decodeSpeed = decodeTokensPerSecond(r)
+    if (decodeSpeed !== null && decodeSpeed > 0) {
+      decodeSpeeds.push(decodeSpeed)
+      let rates = decodeByDay.get(dayKey)
+      if (!rates) {
+        rates = []
+        decodeByDay.set(dayKey, rates)
+      }
+      rates.push(decodeSpeed)
     }
 
     const bucket = index.get(dayKey)
@@ -172,11 +200,18 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
   }
 
   for (const bucket of buckets) {
-    const stats = speedByDay.get(bucket.date)
-    if (!stats) continue
-    bucket.avgTokensPerSecond = stats.sum / stats.count
-    bucket.peakTokensPerSecond = stats.peak
-    bucket.lowTokensPerSecond = stats.low
+    const rates = speedByDay.get(bucket.date)
+    if (rates && rates.length > 0) {
+      bucket.medianTokensPerSecond = median(rates)
+      bucket.peakTokensPerSecond = Math.max(...rates)
+      bucket.lowTokensPerSecond = Math.min(...rates)
+    }
+    const decodeRates = decodeByDay.get(bucket.date)
+    if (decodeRates && decodeRates.length > 0) {
+      bucket.medianDecodeTokensPerSecond = median(decodeRates)
+      bucket.peakDecodeTokensPerSecond = Math.max(...decodeRates)
+      bucket.lowDecodeTokensPerSecond = Math.min(...decodeRates)
+    }
   }
 
   const totalTokens = inputTokens + outputTokens + cachedTokens
@@ -185,9 +220,12 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
     cacheHitRate: inputTokens + cachedTokens > 0 ? (cachedTokens / (inputTokens + cachedTokens)) * 100 : 0,
     avgCostPerRequest: requests > 0 ? costUsd / requests : 0,
     avgTokensPerRequest: requests > 0 ? totalTokens / requests : 0,
-    avgTokensPerSecond: speedCount > 0 ? speedSum / speedCount : null,
-    peakTokensPerSecond: speedCount > 0 ? speedPeak : null,
-    lowTokensPerSecond: speedCount > 0 ? speedLow : null,
+    medianTokensPerSecond: median(allSpeeds),
+    peakTokensPerSecond: allSpeeds.length > 0 ? Math.max(...allSpeeds) : null,
+    lowTokensPerSecond: allSpeeds.length > 0 ? Math.min(...allSpeeds) : null,
+    medianDecodeTokensPerSecond: median(decodeSpeeds),
+    peakDecodeTokensPerSecond: decodeSpeeds.length > 0 ? Math.max(...decodeSpeeds) : null,
+    lowDecodeTokensPerSecond: decodeSpeeds.length > 0 ? Math.min(...decodeSpeeds) : null,
   }
   const byModel = [...modelMap.values()]
     .map(row => ({

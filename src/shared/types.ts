@@ -47,6 +47,8 @@ export interface NeuralwattConfig {
   showSidebar: boolean
   /** Palette for every plugin surface: Neuralwatt's warm/ink/terracotta look or the host's own theme tokens. */
   theme: ThemeMode
+  /** Paint unfilled usage bar tracks with Neuralwatt's diagonal barber-shop hatch. */
+  barberShopBars: boolean
   baseURL: string
   transport: Transport
   proxyURL: string
@@ -91,8 +93,9 @@ export const DEFAULT_CONFIG: Readonly<NeuralwattConfig> = Object.freeze({
   usageDisplay: 'auto',
   showSidebar: true,
   theme: 'neuralwatt',
+  barberShopBars: true,
   baseURL: DEFAULT_BASE_URL,
-  transport: 'websocket',
+  transport: 'http',
   proxyURL: '',
   refreshMinutes: NUMERIC_LIMITS.refreshMinutes.defaultValue,
   streamIdleTimeoutMs: NUMERIC_LIMITS.streamIdleTimeoutMs.defaultValue,
@@ -105,7 +108,7 @@ export const DEFAULT_CONFIG: Readonly<NeuralwattConfig> = Object.freeze({
 
 /** Settings the Advanced / Appearance forms may change through the settings API. */
 export const EDITABLE_SETTINGS = [
-  'enabled', 'autoEnableNewModels', 'usageDisplay', 'showSidebar', 'theme', 'baseURL', 'transport', 'proxyURL',
+  'enabled', 'autoEnableNewModels', 'usageDisplay', 'showSidebar', 'theme', 'barberShopBars', 'baseURL', 'transport', 'proxyURL',
   'refreshMinutes', 'streamIdleTimeoutMs', 'requestPreparationTimeoutMs', 'requestTimeoutMs',
   'retryMode', 'maxRetries', 'maxRetryDelayMs',
 ] as const
@@ -257,7 +260,11 @@ export interface AccountView {
   quota: QuotaSnapshot | null
   quotaSummary: QuotaSummary | null
   quotaError?: string | null
+  /** Consecutive failed quota refreshes; resets to zero after a successful refresh. */
+  quotaFailureCount?: number
   quotaFetchedAt?: number
+  /** Quota came from the on-disk cache and has not been confirmed by a live refresh this session. */
+  quotaStale?: boolean
   lastUsedAt?: number
   requestsToday?: number
 }
@@ -280,8 +287,20 @@ export interface UsageRecord {
   energyKwh?: number
   energyJoules?: number
   costUsd?: number
+  /**
+   * End-to-end request duration in milliseconds, from sending the request to
+   * the last generated token (or to the complete response when nothing is
+   * streamed). Includes time to first token and any inter-token pauses.
+   */
   durationMs?: number
+  /** Time from sending the request to the first generated token, in milliseconds. */
   ttftMs?: number
+  /**
+   * Decode window in milliseconds: the time between the first and the last
+   * streamed content chunk. Absent for non-streamed or single-chunk responses,
+   * where decode speed cannot be observed.
+   */
+  decodeMs?: number
   finishReason?: string
   transport?: string
 }
@@ -298,12 +317,18 @@ export interface AnalyticsBucket {
   totalTokens: number
   costUsd: number
   energyKwh: number
-  /** Mean output-token rate across timed requests, or null when none were timed. */
-  avgTokensPerSecond: number | null
-  /** Highest single-request output-token rate in this day, or null. */
+  /** Median end-to-end output-token rate across timed requests, or null when none. */
+  medianTokensPerSecond: number | null
+  /** Highest single-request end-to-end output-token rate in this day, or null. */
   peakTokensPerSecond: number | null
-  /** Lowest single-request output-token rate in this day, or null. */
+  /** Lowest single-request end-to-end output-token rate in this day, ignoring zero-output requests, or null. */
   lowTokensPerSecond: number | null
+  /** Median decode output-token rate across requests with a measured streaming window in this day, or null. */
+  medianDecodeTokensPerSecond: number | null
+  /** Highest single-request decode output-token rate in this day, or null. */
+  peakDecodeTokensPerSecond: number | null
+  /** Lowest single-request decode output-token rate in this day, or null. */
+  lowDecodeTokensPerSecond: number | null
 }
 
 export interface AnalyticsTotals {
@@ -317,12 +342,22 @@ export interface AnalyticsTotals {
   cacheHitRate: number
   avgCostPerRequest: number
   avgTokensPerRequest: number
-  /** Mean output-token rate across timed requests, or null when none were timed. */
-  avgTokensPerSecond: number | null
-  /** Highest single-request output-token rate, or null when none were timed. */
+  /** Median end-to-end output-token rate across timed requests, or null when none. */
+  medianTokensPerSecond: number | null
+  /** Highest single-request end-to-end output-token rate, or null when none had output tokens. */
   peakTokensPerSecond: number | null
-  /** Lowest single-request output-token rate, or null when none were timed. */
+  /** Lowest single-request end-to-end output-token rate, ignoring zero-output requests, or null. */
   lowTokensPerSecond: number | null
+  /**
+   * Median decode TPS across requests with an observable streaming window:
+   * output tokens ÷ time between the first and last streamed content chunk.
+   * Excludes time to first token, and is null when no request has a window.
+   */
+  medianDecodeTokensPerSecond: number | null
+  /** Highest single-request decode TPS, or null when none had a streaming window. */
+  peakDecodeTokensPerSecond: number | null
+  /** Lowest single-request decode TPS, or null when none had a streaming window. */
+  lowDecodeTokensPerSecond: number | null
 }
 
 export interface ModelBreakdownRow {

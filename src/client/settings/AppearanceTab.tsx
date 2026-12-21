@@ -50,7 +50,8 @@ export function AppearanceTab({ client, t, state, writable }: SettingsTabProps) 
                   <span className="nw-theme-card__radio" aria-hidden="true" />
                 </span>
                 <span className="nw-theme-card__hint">{t(theme.hintKey)}</span>
-                <span className="nw-theme-preview nw-root" data-nw-scheme={scheme} data-nw-theme={theme.id} aria-hidden="true">
+                <span className="nw-theme-preview nw-root" data-nw-scheme={scheme} data-nw-theme={theme.id}
+                  data-nw-bars={config.barberShopBars ? 'hatched' : undefined} aria-hidden="true">
                   <span className="nw-theme-preview__brand">
                     <span className="nw-theme-preview__name"><NeuralwattMark size={13} />{t('brand')}</span>
                     <span className="nw-theme-preview__dots"><i /><i /><i /></span>
@@ -68,6 +69,31 @@ export function AppearanceTab({ client, t, state, writable }: SettingsTabProps) 
               </button>
             )
           })}
+        </div>
+      </section>
+
+      <hr className="nw-divider" />
+
+      <section className="nw-section" aria-labelledby="nw-appearance-bars">
+        <div>
+          <h3 className="nw-section__title" id="nw-appearance-bars">{t('barsSection')}</h3>
+          <p className="nw-section__desc" style={{ marginTop: 3 }}>{t('barsSectionHint')}</p>
+        </div>
+        <div className="nw-card nw-switch-row">
+          <div className="nw-switch-row__text">
+            <span className="nw-switch-row__title">{t('barberShopBars')}</span>
+            <span className="nw-switch-row__hint">{t('barberShopBarsHint')}</span>
+          </div>
+          {busy === 'bars' ? <Spinner /> : null}
+          <Toggle checked={config.barberShopBars} label={t('barberShopBars')} disabled={!writable || busy !== null}
+            onChange={(next) => { void save('bars', { barberShopBars: next }) }} />
+        </div>
+        <div className="nw-preview-box" aria-hidden="true">
+          <span className="nw-preview-box__label">{t('barsPreviewLabel')}</span>
+          <span className="nw-bars-preview__sample">
+            <span className="nw-bar nw-bar--lg"><span className="nw-bar__fill" style={{ width: '42%' }} /></span>
+            <span className="nw-bars-preview__value nw-num">42%</span>
+          </span>
         </div>
       </section>
 

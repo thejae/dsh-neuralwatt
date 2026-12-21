@@ -107,6 +107,10 @@ export function validateSettingsPatch(input: unknown): SettingsPatch {
     if (!(THEME_MODES as readonly unknown[]).includes(raw.theme)) fail('Interface theme must be neuralwatt or harness')
     patch.theme = raw.theme as NeuralwattConfig['theme']
   }
+  if ('barberShopBars' in raw) {
+    if (typeof raw.barberShopBars !== 'boolean') fail('Barber-shop usage bars must be a boolean')
+    patch.barberShopBars = raw.barberShopBars
+  }
   if ('usageDisplay' in raw) {
     if (!(USAGE_DISPLAY_MODES as readonly unknown[]).includes(raw.usageDisplay)) fail('Input bar usage display must be auto, always or off')
     patch.usageDisplay = raw.usageDisplay as NeuralwattConfig['usageDisplay']
@@ -140,9 +144,13 @@ export function resolveConfig(raw: unknown): NeuralwattConfig {
   if (typeof source.autoEnableNewModels === 'boolean') config.autoEnableNewModels = source.autoEnableNewModels
   if (typeof source.showSidebar === 'boolean') config.showSidebar = source.showSidebar
   if ((THEME_MODES as readonly unknown[]).includes(source.theme)) config.theme = source.theme as NeuralwattConfig['theme']
+  if (typeof source.barberShopBars === 'boolean') config.barberShopBars = source.barberShopBars
   if ((USAGE_DISPLAY_MODES as readonly unknown[]).includes(source.usageDisplay)) config.usageDisplay = source.usageDisplay as NeuralwattConfig['usageDisplay']
   if (typeof source.baseURL === 'string') config.baseURL = assertBaseURL(source.baseURL)
-  if ((TRANSPORTS as readonly unknown[]).includes(source.transport)) config.transport = source.transport as NeuralwattConfig['transport']
+  // Transport is hidden for now while Neuralwatt serves streams over HTTP SSE
+  // only; previously saved WebSocket choices resolve to HTTP until the option
+  // becomes available again.
+  config.transport = 'http'
   if (typeof source.proxyURL === 'string') config.proxyURL = assertProxyURL(source.proxyURL)
   if ((RETRY_MODES as readonly unknown[]).includes(source.retryMode)) config.retryMode = source.retryMode as NeuralwattConfig['retryMode']
   for (const key of Object.keys(NUMERIC_LIMITS) as Array<keyof typeof NUMERIC_LIMITS>) {
