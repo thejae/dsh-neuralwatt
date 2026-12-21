@@ -123,22 +123,52 @@ describe('client components render server-side without crashing', () => {
     const appearance = renderToStaticMarkup(<AppearanceTab {...props} />)
     expect(appearance).toContain('usageDisplayLabel')
     expect(appearance).toContain('showSidebar')
+    expect(appearance).toContain('sidebarViewLabel')
     expect(appearance).toContain('barsSection')
     expect(appearance).toContain('barberShopBars')
-    expect(appearance).toContain('barsPreviewLabel')
-    expect(appearance).toContain('role="switch" aria-checked="true" aria-label="barberShopBars"')
+    expect(appearance).toContain('barberShopBarsPlain')
+    expect(appearance).not.toContain('barsPreviewLabel')
+    expect(appearance).not.toContain('aria-label="barberShopBars"')
+    expect(appearance.match(/class="nw-theme-card nw-bar-style-card"/g)?.length).toBe(2)
+    expect(appearance.match(/class="nw-view-preview nw-bar-preview nw-root"/g)?.length).toBe(2)
+    expect(appearance).toContain('data-nw-bars-preview="hatched"')
+    expect(appearance).toContain('data-nw-bars-preview="solid"')
     expect(appearance).toContain('data-nw-bars="hatched"')
+    expect(appearance).toContain('role="radio" aria-checked="true" class="nw-theme-card nw-bar-style-card"')
     for (const mode of ['modeAuto', 'modeAlways', 'modeOff']) expect(appearance).toContain(mode)
     for (const theme of ['themeSection', 'themeNeuralwatt', 'themeHarness', 'themePreviewPeriod', 'themePreviewPill']) expect(appearance).toContain(theme)
     expect(appearance.match(/class="nw-theme-card"/g)?.length).toBe(2)
     expect(appearance.match(/class="nw-theme-preview nw-root"/g)?.length).toBe(2)
+    expect(appearance.match(/class="nw-theme-card nw-view-card"/g)?.length).toBe(3)
+    expect(appearance.match(/class="nw-view-preview nw-root"/g)?.length).toBe(3)
+    for (const view of ['expanded', 'compact', 'minimal']) {
+      expect(appearance).toContain(`data-nw-view="${view}"`)
+      expect(appearance).toContain(`sidebarView${view[0]!.toUpperCase()}${view.slice(1)}`)
+    }
     expect(appearance).toContain('data-nw-theme="harness"')
     expect(appearance).toContain('data-nw-theme="neuralwatt"')
     expect(appearance).toContain('aria-checked="true"')
     // The selected radio cards stay enabled-looking (not dimmed by :disabled).
     expect(appearance).not.toMatch(/role="radio" aria-checked="true"[^>]*\bdisabled\b/)
-    // One selected theme card and one selected usage-visibility card (switches use role="switch").
-    expect(appearance.match(/role="radio" aria-checked="true"/g)?.length).toBe(2)
+    // One selected theme card, one selected usage-visibility card, one selected sidebar view and one selected bar style.
+    expect(appearance.match(/role="radio" aria-checked="true"/g)?.length).toBe(4)
+
+    const compactState = makeState({ sidebarView: 'compact' })
+    const compactAppearance = renderToStaticMarkup(<AppearanceTab {...{ client: fakeClient(compactState), t, state: compactState, writable: true }} />)
+    const checkedViewStart = compactAppearance.indexOf('role="radio" aria-checked="true" class="nw-theme-card nw-view-card"')
+    expect(checkedViewStart).toBeGreaterThan(0)
+    const checkedView = compactAppearance.slice(checkedViewStart, compactAppearance.indexOf('</button>', checkedViewStart))
+    expect(checkedView).toContain('sidebarViewCompact')
+    expect(checkedView).toContain('data-nw-view="compact"')
+
+    const solidState = makeState({ barberShopBars: false })
+    const solidAppearance = renderToStaticMarkup(<AppearanceTab {...{ client: fakeClient(solidState), t, state: solidState, writable: true }} />)
+    const checkedBarsStart = solidAppearance.indexOf('role="radio" aria-checked="true" class="nw-theme-card nw-bar-style-card"')
+    expect(checkedBarsStart).toBeGreaterThan(0)
+    const checkedBars = solidAppearance.slice(checkedBarsStart, solidAppearance.indexOf('</button>', checkedBarsStart))
+    expect(checkedBars).toContain('barberShopBarsPlain')
+    expect(checkedBars).toContain('data-nw-bars="solid"')
+    expect(checkedBars).toContain('data-nw-bars-preview="solid"')
 
     const advanced = renderToStaticMarkup(<AdvancedTab {...props} />)
     for (const label of ['gatewayUrl', 'proxyLabel', 'refreshMinutes', 'streamIdleTimeout', 'requestPrepTimeout', 'requestTimeout', 'retryMode', 'maxRetries', 'maxRetryDelay']) {
@@ -160,13 +190,16 @@ describe('client components render server-side without crashing', () => {
     const onClient = fakeClient(on)
 
     const offSettings = renderToStaticMarkup(<SettingsSection client={offClient} t={t} initialTab="appearance" />)
-    expect(offSettings).not.toContain('data-nw-bars="hatched"')
-    expect(offSettings).toContain('role="switch" aria-checked="false" aria-label="barberShopBars"')
+    expect(offSettings).toMatch(/^<div class="nw-root" data-nw-scheme="dark" data-nw-theme="neuralwatt">/)
+    // Only the hatched option's own preview carries the hatch; applied surfaces stay solid.
+    expect(offSettings.match(/data-nw-bars="hatched"/g)?.length).toBe(1)
+    expect(offSettings).toContain('data-nw-bars-preview="solid"')
+    expect(offSettings).not.toContain('aria-label="barberShopBars"')
     const settings = renderToStaticMarkup(<SettingsSection client={onClient} t={t} initialTab="appearance" />)
     expect(settings).toContain('data-nw-bars="hatched"')
-    // The setting root and both theme-preview thumbnails carry the hatch.
-    expect(settings.match(/data-nw-bars="hatched"/g)?.length).toBe(3)
-    expect(settings).toContain('role="switch" aria-checked="true" aria-label="barberShopBars"')
+    // The setting root plus the theme, sidebar-view and selected bar-style previews carry the hatch.
+    expect(settings.match(/data-nw-bars="hatched"/g)?.length).toBe(7)
+    expect(settings).toContain('role="radio" aria-checked="true" class="nw-theme-card nw-bar-style-card"')
     expect(settings).toContain('class="nw-bar nw-bar--lg"')
 
     const sidebar = renderToStaticMarkup(<SidebarCard client={onClient} t={t} wide />)
@@ -183,6 +216,12 @@ describe('client components render server-side without crashing', () => {
     expect(PLUGIN_CSS).toContain('--nw-bar-edge: hsla(50, 60%, 98%, 0.22)')
     expect(PLUGIN_CSS).toContain('background: repeating-linear-gradient(135deg, var(--nw-bar-hatch) 0 2px, var(--nw-bar-hatch-gap) 2px 7px)')
     expect(PLUGIN_CSS).toMatch(/\.nw-root\[data-nw-bars="hatched"\] \.nw-bar,\s*\.nw-root\[data-nw-bars="hatched"\] \.nw-pill__track/)
+    // The solid option's preview must stay plain even inside a hatched settings root.
+    const hatchRule = PLUGIN_CSS.indexOf('.nw-root[data-nw-bars="hatched"] .nw-bar')
+    const solidRule = PLUGIN_CSS.indexOf('.nw-root[data-nw-bars="solid"] .nw-bar')
+    expect(hatchRule).toBeGreaterThanOrEqual(0)
+    expect(solidRule).toBeGreaterThan(hatchRule)
+    expect(PLUGIN_CSS).toContain('.nw-root[data-nw-bars="solid"] .nw-pill__track')
   })
 
   it('keeps quota bars at their intrinsic height inside stretched metric rows', () => {
@@ -312,6 +351,56 @@ describe('client components render server-side without crashing', () => {
     expect(PLUGIN_CSS).toContain('.nw-quota-view { transition: opacity 160ms ease; }')
     expect(PLUGIN_CSS).toContain('.nw-quota-view--cached { opacity: 0.5; }')
     expect(PLUGIN_CSS).toContain('.nw-sidebar__cache-note { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; color: var(--nw-fg3); font-size: 11.5px; line-height: 1.4; }')
+  })
+
+  it('renders compact and minimal sidebar layouts with less information', () => {
+    const compact = renderToStaticMarkup(<SidebarCard client={fakeClient(makeState({ sidebarView: 'compact' }))} t={t} wide />)
+    expect(compact).toContain('data-nw-view="compact"')
+    expect(compact).toContain('class="nw-sidebar nw-sidebar--compact"')
+    expect(compact).toContain('Period allowance')
+    expect(compact).toContain('Daily free energy')
+    expect(compact).not.toContain('Credits')
+    expect(compact).not.toContain('nw-sidebar__tabs')
+    expect(compact).not.toContain('nw-sidebar__foot')
+    expect(compact).not.toContain('updated:')
+    expect(compact.match(/nw-compact-row__bar/g)?.length).toBe(2)
+    expect(compact.match(/role="progressbar"/g)?.length).toBe(2)
+    expect(compact).toContain('aria-label="openDashboardAria: Main Account, Period allowance 70%, Daily free energy 28%"')
+    expect(compact).toContain('aria-label="refreshQuotas"')
+
+    const compactStaleState = makeState({ sidebarView: 'compact' })
+    compactStaleState.accounts[0] = { ...compactStaleState.accounts[0]!, quotaStale: true }
+    const compactStale = renderToStaticMarkup(<SidebarCard client={fakeClient(compactStaleState)} t={t} wide />)
+    expect(compactStale).toContain('nw-sidebar__cache-note nw-sidebar__cache-note--compact')
+    expect(compactStale).toContain('showingCachedQuota')
+    expect(compactStale).toContain('nw-compact-quota nw-quota-view--cached')
+    expect(compactStale).toContain('data-nw-cached="true"')
+
+    const minimal = renderToStaticMarkup(<SidebarCard client={fakeClient(makeState({ sidebarView: 'minimal' }))} t={t} wide />)
+    expect(minimal).toContain('data-nw-view="minimal"')
+    expect(minimal).toContain('nw-sidebar-root--minimal')
+    expect(minimal).toContain('class="nw-sidebar-pill"')
+    expect(minimal).toContain('nw-sidebar-pill__mark')
+    expect(minimal).toContain('nw-sidebar-pill__bar')
+    expect(minimal).toContain('nw-sidebar-pill__pct')
+    expect(minimal).toMatch(/nw-sidebar-pill__pct nw-num">\d+(?:\.\d+)?%</)
+    expect(minimal).not.toContain('class="nw-sidebar"')
+    expect(minimal).not.toContain('nw-sidebar__tabs')
+    expect(minimal).not.toContain('nw-sidebar__foot')
+    expect(minimal).not.toContain('nw-compact-row')
+    expect(minimal).toContain('aria-label="openDashboardAria: Main Account, Period allowance 70%"')
+
+    const minimalStaleState = makeState({ sidebarView: 'minimal' })
+    minimalStaleState.accounts[0] = { ...minimalStaleState.accounts[0]!, quotaStale: true }
+    const minimalStale = renderToStaticMarkup(<SidebarCard client={fakeClient(minimalStaleState)} t={t} wide />)
+    expect(minimalStale).toContain('nw-sidebar-pill nw-sidebar-pill--cached')
+    expect(minimalStale).toContain('data-nw-cached="true"')
+    expect(minimalStale).toContain('showingCachedQuota')
+
+    // The view prop overrides the saved layout, which also drives the settings previews.
+    const override = renderToStaticMarkup(<SidebarCard client={fakeClient(makeState({ sidebarView: 'expanded' }))} t={t} wide view="minimal" />)
+    expect(override).toContain('data-nw-view="minimal"')
+    expect(override).not.toContain('nw-sidebar__tabs')
   })
 
   it('puts a separator with breathing room between the tabs and the Trend range control', () => {

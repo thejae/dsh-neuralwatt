@@ -33,7 +33,7 @@ dev tool and is not part of `npm run verify`.
 | `tests/client-polling.spec.ts` | Client quota warm-up polling while cached snapshots await a live refresh, retry limit, timer cleanup |
 | `tests/energy-reconcile.spec.ts` | Background recovery of missing streamed energy from the per-request usage API, unit conversion and ledger persistence |
 | `tests/migrate.spec.ts` | Legacy `llm-pi-ai` Neuralwatt provider migration plan (credential reference, custom gateway, existing pool) |
-| `tests/client-render.spec.tsx` | Server-render smoke pass for every UI surface and state: settings tabs, theme cards and barber-shop bar option, sidebar footer/Credits button/separator, quota popover single vs multiple accounts, composer pill visibility, empty states |
+| `tests/client-render.spec.tsx` | Server-render smoke pass for every UI surface and state: settings tabs, theme cards and barber-shop bar style picker, sidebar footer/Credits button/separator, quota popover single vs multiple accounts, composer pill visibility, empty states |
 
 ## README screenshots
 

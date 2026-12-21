@@ -40,9 +40,9 @@ while you chat.
 - **Settings → Neuralwatt** — four tabs: Overview (provider and account pool),
   Models (auto-enable toggle, refresh, search, per-model toggles, **Select
   all** / **Deselect all** bulk buttons and details), Appearance (interface
-  theme preview cards, barber-shop hatched usage bars (on by default), input-bar
-  visibility, sidebar toggle) and Advanced (gateway URL, proxy, cache, timeouts
-  and retries).
+  theme preview cards, barber-shop hatch and solid track usage bar cards,
+  input-bar visibility, sidebar toggle and view picker) and Advanced (gateway
+  URL, proxy, cache, timeouts and retries).
 - **Interface themes** — Appearance offers **Neuralwatt** (warm paper, deep ink
   green and terracotta) and **DeepSeek Harness native** (maps every surface to
   the host's own theme colours and surfaces). Both options render a live

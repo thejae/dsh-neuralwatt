@@ -36,6 +36,17 @@ tooltip), excluding time to first token.
 
 ![Composer usage pill and open quota popover with sample data](../assets/readme/quota-popover.png)
 
+### Sidebar view options
+
+The sidebar card can be **Expanded** (Quota / Trend tabs), **Compact** (two
+quota bars) or **Minimal** (a single quota pill). Compare them side by side:
+
+![Expanded, Compact and Minimal sidebar card views side by side](../assets/readme/sidebar-views.png)
+
+| Sidebar · Compact | Sidebar · Minimal |
+| :---: | :---: |
+| ![Compact sidebar view with sample data](../assets/readme/sidebar-compact.png) | ![Minimal sidebar view with sample data](../assets/readme/sidebar-minimal.png) |
+
 ## Settings → Neuralwatt
 
 ### Overview
@@ -48,7 +59,7 @@ tooltip), excluding time to first token.
 
 ### Appearance
 
-![Settings Appearance tab with Neuralwatt and DeepSeek Harness native theme preview cards, the Barber-shop hatch toggle and hatched usage bar previews](../assets/readme/settings-appearance.png)
+![Settings Appearance tab with Neuralwatt and DeepSeek Harness native theme preview cards, the Barber-shop hatch and Solid track usage bar preview cards and the Sidebar view radio cards](../assets/readme/settings-appearance.png)
 
 ### Advanced
 

@@ -262,6 +262,9 @@ body { padding: 20px; width: max-content; }
 .shot-frame .nw-save-bar { position: static; background: transparent; padding-bottom: 8px; }
 .shot-sidebar { box-sizing: border-box; width: 322px; background: #0c1110; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 18px; padding: 12px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
 .shot-sidebar .nw-sidebar { box-shadow: none; }
+.shot-views { display: flex; align-items: flex-start; gap: 18px; }
+.shot-views__col { display: flex; flex-direction: column; gap: 8px; }
+.shot-views__label { padding-left: 4px; color: #9aa8a2; font: 600 12px/1.4 "Segoe UI", system-ui, sans-serif; letter-spacing: 0.02em; }
 .shot-popover { box-sizing: border-box; width: 420px; border-radius: 20px; border: 1px solid rgba(255, 255, 255, 0.08); background: radial-gradient(900px 420px at 50% 0%, #18231f, #0a0e0d 78%); padding: 22px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
 .shot-popover .nw-pop { position: static; width: 100%; max-height: none; overflow: visible; box-sizing: border-box; }
 .shot-popover__pillrow { display: flex; justify-content: flex-end; margin-top: 16px; }
@@ -307,6 +310,22 @@ export async function renderScreenshots(htmlDir: string): Promise<ScreenshotSpec
     {
       name: 'sidebar-trend',
       body: `<div class="shot-sidebar">${renderToStaticMarkup(<SidebarCard client={client} t={t} wide initialTab="trend" initialTrend={report30} />)}</div>`,
+    },
+    {
+      name: 'sidebar-compact',
+      body: `<div class="shot-sidebar">${renderToStaticMarkup(<SidebarCard client={client} t={t} wide view="compact" />)}</div>`,
+    },
+    {
+      name: 'sidebar-minimal',
+      body: `<div class="shot-sidebar">${renderToStaticMarkup(<SidebarCard client={client} t={t} wide view="minimal" />)}</div>`,
+    },
+    {
+      name: 'sidebar-views',
+      body: `<div class="shot-views">
+        <div class="shot-views__col"><span class="shot-views__label">Expanded</span><div class="shot-sidebar">${renderToStaticMarkup(<SidebarCard client={client} t={t} wide view="expanded" />)}</div></div>
+        <div class="shot-views__col"><span class="shot-views__label">Compact</span><div class="shot-sidebar">${renderToStaticMarkup(<SidebarCard client={client} t={t} wide view="compact" />)}</div></div>
+        <div class="shot-views__col"><span class="shot-views__label">Minimal</span><div class="shot-sidebar">${renderToStaticMarkup(<SidebarCard client={client} t={t} wide view="minimal" />)}</div></div>
+      </div>`,
     },
     { name: 'quota-popover', body: popoverHtml() },
     { name: 'settings-overview', body: `<div class="shot-frame">${renderToStaticMarkup(<SettingsSection client={client} t={t} initialTab="overview" />)}</div>` },

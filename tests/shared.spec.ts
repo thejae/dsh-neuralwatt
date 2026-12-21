@@ -336,7 +336,7 @@ describe('analytics', () => {
 describe('settings validation', () => {
   it('accepts valid editable fields and normalizes URLs', () => {
     const patch = validateSettingsPatch({
-      enabled: false, autoEnableNewModels: false, usageDisplay: 'always', showSidebar: false, theme: 'harness',
+      enabled: false, autoEnableNewModels: false, usageDisplay: 'always', showSidebar: false, sidebarView: 'compact', theme: 'harness',
       barberShopBars: true,
       baseURL: 'https://api.neuralwatt.com/v1/', transport: 'http', proxyURL: 'http://127.0.0.1:8080',
       refreshMinutes: 30, streamIdleTimeoutMs: 120000, requestPreparationTimeoutMs: 30000, requestTimeoutMs: 600000,
@@ -345,10 +345,13 @@ describe('settings validation', () => {
     expect(patch.baseURL).toBe('https://api.neuralwatt.com/v1')
     expect(patch.transport).toBe('http')
     expect(patch.theme).toBe('harness')
+    expect(patch.sidebarView).toBe('compact')
     expect(patch.barberShopBars).toBe(true)
     expect(patch.maxRetries).toBe(2)
     expect(validateSettingsPatch({ theme: 'neuralwatt' })).toEqual({ theme: 'neuralwatt' })
     expect(() => validateSettingsPatch({ theme: 'solarized' })).toThrow(/neuralwatt or harness/)
+    for (const sidebarView of ['expanded', 'compact', 'minimal'] as const) expect(validateSettingsPatch({ sidebarView })).toEqual({ sidebarView })
+    expect(() => validateSettingsPatch({ sidebarView: 'collapsed' })).toThrow(/expanded, compact or minimal/)
   })
 
   it('applies bulk model visibility overrides without dropping manual choices', () => {
@@ -385,6 +388,10 @@ describe('settings validation', () => {
     expect(config.baseURL).toBe('https://api.neuralwatt.com/v1')
     expect(config.transport).toBe('http')
     expect(config.barberShopBars).toBe(true)
+    expect(config.sidebarView).toBe('expanded')
+    expect(resolveConfig({ sidebarView: 'compact' }).sidebarView).toBe('compact')
+    expect(resolveConfig({ sidebarView: 'minimal' }).sidebarView).toBe('minimal')
+    expect(resolveConfig({ sidebarView: 'collapsed' }).sidebarView).toBe('expanded')
     expect(resolveConfig({ barberShopBars: true }).barberShopBars).toBe(true)
     expect(resolveConfig({ barberShopBars: false }).barberShopBars).toBe(false)
     expect(resolveConfig({ barberShopBars: 'yes' }).barberShopBars).toBe(true)

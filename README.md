@@ -31,6 +31,7 @@
 - **Quota wherever you are.** A clickable usage pill beside the composer, a
   sidebar card with **Quota** and **Trend** tabs, and a full **Usage dashboard**
   with daily charts, model breakdowns, live account quotas and recent requests.
+  Pick **Expanded**, **Compact** or **Minimal** for the sidebar card.
 - **Energy, tokens and estimated spend.** Neuralwatt bills by energy. Track
   period allowance, daily free energy, credits and key allowances, plus token
   and energy usage per model with cache-hit rate.
@@ -100,6 +101,14 @@ dsh plugin --profile web add /absolute/path/to/dsh-neuralwatt-provider
 
 The full dashboard live in [docs/screenshots.md](docs/screenshots.md).
 
+Choose how much the sidebar card shows in **Settings → Neuralwatt → Appearance**:
+
+| Sidebar · Compact | Sidebar · Minimal |
+| :---: | :---: |
+| ![Compact sidebar view with two quota bars and no tabs or footer](assets/readme/sidebar-compact.png) | ![Minimal sidebar view as a single quota pill](assets/readme/sidebar-minimal.png) |
+
+![Settings Appearance tab with the Sidebar view radio cards](assets/readme/settings-appearance.png)
+
 ## Documentation
 
 | Document | What you will find |
@@ -117,9 +126,9 @@ The full dashboard live in [docs/screenshots.md](docs/screenshots.md).
 | Surface | What it does |
 | --- | --- |
 | **Composer pill** | Level-fill account usage; click for quota bars, reset times, last-updated time and (with 2+ accounts) per-chat account switching; the quota-metrics group opens the dashboard |
-| **Sidebar card** | Centered **Quota / Trend** tabs; the quota-metrics group opens the dashboard; footer shows the last update time |
+| **Sidebar card** | **Expanded** (Quota / Trend tabs, footer), **Compact** (two quota bars) or **Minimal** (single quota pill); the quota-metrics group opens the dashboard |
 | **Usage dashboard** | Account/range filters, KPIs, switchable daily chart (tokens, cost, energy, requests), usage by model, live quotas, recent requests |
-| **Settings → Neuralwatt** | **Overview** (provider + account pool), **Models** (auto-enable, refresh, bulk select, details), **Appearance** (theme cards, barber-shop bar hatch, pill visibility, sidebar toggle), **Advanced** (gateway, proxy, timeouts, retries) |
+| **Settings → Neuralwatt** | **Overview** (provider + account pool), **Models** (auto-enable, refresh, bulk select, details), **Appearance** (theme cards, barber-shop bar style picker, pill visibility, sidebar toggle and sidebar view picker), **Advanced** (gateway, proxy, timeouts, retries) |
 
 ## Contributing
 

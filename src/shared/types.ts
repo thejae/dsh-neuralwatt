@@ -22,10 +22,12 @@ export type Transport = 'websocket' | 'http'
 export type UsageDisplayMode = 'auto' | 'always' | 'off'
 export type RetryMode = 'normal' | 'always'
 export type ThemeMode = 'neuralwatt' | 'harness'
+export type SidebarView = 'expanded' | 'compact' | 'minimal'
 export const TRANSPORTS: readonly Transport[] = ['websocket', 'http']
 export const USAGE_DISPLAY_MODES: readonly UsageDisplayMode[] = ['auto', 'always', 'off']
 export const RETRY_MODES: readonly RetryMode[] = ['normal', 'always']
 export const THEME_MODES: readonly ThemeMode[] = ['neuralwatt', 'harness']
+export const SIDEBAR_VIEWS: readonly SidebarView[] = ['expanded', 'compact', 'minimal']
 export const ANALYTICS_RANGES = ['today', '7d', '30d', '90d'] as const
 export type AnalyticsRange = (typeof ANALYTICS_RANGES)[number]
 
@@ -45,6 +47,8 @@ export interface NeuralwattConfig {
   modelVisibility: Record<string, boolean>
   usageDisplay: UsageDisplayMode
   showSidebar: boolean
+  /** How much of the usage card stays visible in the host sidebar. */
+  sidebarView: SidebarView
   /** Palette for every plugin surface: Neuralwatt's warm/ink/terracotta look or the host's own theme tokens. */
   theme: ThemeMode
   /** Paint unfilled usage bar tracks with Neuralwatt's diagonal barber-shop hatch. */
@@ -92,6 +96,7 @@ export const DEFAULT_CONFIG: Readonly<NeuralwattConfig> = Object.freeze({
   modelVisibility: {},
   usageDisplay: 'auto',
   showSidebar: true,
+  sidebarView: 'expanded',
   theme: 'neuralwatt',
   barberShopBars: true,
   baseURL: DEFAULT_BASE_URL,
@@ -108,7 +113,7 @@ export const DEFAULT_CONFIG: Readonly<NeuralwattConfig> = Object.freeze({
 
 /** Settings the Advanced / Appearance forms may change through the settings API. */
 export const EDITABLE_SETTINGS = [
-  'enabled', 'autoEnableNewModels', 'usageDisplay', 'showSidebar', 'theme', 'barberShopBars', 'baseURL', 'transport', 'proxyURL',
+  'enabled', 'autoEnableNewModels', 'usageDisplay', 'showSidebar', 'sidebarView', 'theme', 'barberShopBars', 'baseURL', 'transport', 'proxyURL',
   'refreshMinutes', 'streamIdleTimeoutMs', 'requestPreparationTimeoutMs', 'requestTimeoutMs',
   'retryMode', 'maxRetries', 'maxRetryDelayMs',
 ] as const

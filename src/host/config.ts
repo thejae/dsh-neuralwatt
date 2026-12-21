@@ -1,7 +1,7 @@
 import z from '@deepseek-ai/schemastery'
 import {
   ACCOUNT_REF_PATTERN, DEFAULT_BASE_URL, MAX_ACCOUNTS, NUMERIC_LIMITS,
-  RETRY_MODES, THEME_MODES, TRANSPORTS, USAGE_DISPLAY_MODES, type NeuralwattConfig,
+  RETRY_MODES, SIDEBAR_VIEWS, THEME_MODES, TRANSPORTS, USAGE_DISPLAY_MODES, type NeuralwattConfig,
 } from '../shared/types.ts'
 import { resolveConfig } from '../shared/settings.ts'
 
@@ -27,6 +27,7 @@ const fields = {
   modelVisibility: z.dict(z.boolean()).default({}),
   usageDisplay: z.union(USAGE_DISPLAY_MODES.map(mode => z.const(mode))).default('auto'),
   showSidebar: z.boolean().default(true),
+  sidebarView: z.union(SIDEBAR_VIEWS.map(view => z.const(view))).default('expanded'),
   theme: z.union(THEME_MODES.map(mode => z.const(mode))).default('neuralwatt'),
   barberShopBars: z.boolean().default(true),
   baseURL: z.string().default(DEFAULT_BASE_URL),

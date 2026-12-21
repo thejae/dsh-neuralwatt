@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import type { AnalyticsRange, AnalyticsReport } from '../shared/types.ts'
-import { cx, formatClock, formatPercent, formatTokPerSec, formatTokens, formatUsd } from '../shared/format.ts'
+import type { AnalyticsRange, AnalyticsReport, SidebarView } from '../shared/types.ts'
+import { clampPercent, cx, formatClock, formatPercent, formatTokPerSec, formatTokens, formatUsd } from '../shared/format.ts'
 import type { NeuralwattClient } from './client.ts'
 import { NeuralwattMark, IconBars, IconTrendUp, IconRefresh } from './icons.tsx'
 import { enabledAccounts, pickBestAccount, type TranslateFn } from './helpers.ts'
@@ -14,7 +14,7 @@ export interface SidebarCardInjected {
 type SidebarTab = 'quota' | 'trend'
 type TrendRange = Extract<AnalyticsRange, '7d' | '30d'>
 
-export function SidebarCard(props: SidebarCardInjected & { wide?: boolean; initialTab?: SidebarTab; initialTrend?: AnalyticsReport }) {
+export function SidebarCard(props: SidebarCardInjected & { wide?: boolean; initialTab?: SidebarTab; initialTrend?: AnalyticsReport; view?: SidebarView }) {
   const { client, t, wide } = props
   const snapshot = useClient(client)
   const scheme = useScheme(client)
@@ -51,6 +51,7 @@ export function SidebarCard(props: SidebarCardInjected & { wide?: boolean; initi
   const summary = account?.quotaSummary ?? null
   const quotaStale = account?.quotaStale === true && summary !== null && summary.metrics.length > 0
   const decodeTokPerSec = state.analytics.totals.medianDecodeTokensPerSecond
+  const view = props.view ?? state.config.sidebarView
 
   const refresh = async () => {
     setRefreshing(true)
@@ -58,6 +59,111 @@ export function SidebarCard(props: SidebarCardInjected & { wide?: boolean; initi
   }
 
   const toggleTab = (next: SidebarTab) => setTab(next)
+  const openDashboard = () => { client.openPage() }
+
+  if (view === 'minimal') {
+    const primary = summary?.primary ?? null
+    const primaryText = primary ? `${primary.label} ${formatPercent(primary.usedPercent)}` : t('quotaLoading')
+    return (
+      <div className="nw-root nw-sidebar-root nw-sidebar-root--minimal" data-nw-scheme={scheme} data-nw-theme={state.config.theme}
+        data-nw-bars={state.config.barberShopBars ? 'hatched' : undefined} data-nw-view="minimal">
+        {account ? (
+          <button
+            type="button"
+            className={cx('nw-sidebar-pill', quotaStale && 'nw-sidebar-pill--cached')}
+            data-nw-cached={quotaStale ? 'true' : undefined}
+            aria-label={`${t('openDashboardAria')}: ${account.name}, ${primaryText}`}
+            title={`${account.name} · ${primaryText}${quotaStale ? ` · ${t('showingCachedQuota')}` : ''} — ${t('openDashboardAria')}`}
+            onClick={openDashboard}
+          >
+            <span className="nw-sidebar-pill__mark"><NeuralwattMark size={13} /></span>
+            <span className="nw-bar nw-sidebar-pill__bar" aria-hidden="true">
+              <span className="nw-bar__fill" data-tone={primary?.tone ?? 'unknown'} style={{ width: `${clampPercent(primary?.usedPercent ?? 0)}%` }} />
+            </span>
+            <span className="nw-sidebar-pill__pct nw-num">{formatPercent(primary?.usedPercent ?? null)}</span>
+          </button>
+        ) : (
+          <div className="nw-empty nw-empty--compact"><span className="nw-empty__title">{t('noAccountTitle')}</span></div>
+        )}
+      </div>
+    )
+  }
+
+  if (view === 'compact') {
+    const compactMetrics = summary
+      ? (() => {
+          const selected = summary.metrics.filter(metric => metric.key === 'period' || metric.key === 'daily').slice(0, 2)
+          return selected.length > 0 ? selected : [summary.primary]
+        })()
+      : []
+    return (
+      <div className="nw-root nw-sidebar-root" data-nw-scheme={scheme} data-nw-theme={state.config.theme}
+        data-nw-bars={state.config.barberShopBars ? 'hatched' : undefined} data-nw-view="compact">
+        <div className="nw-sidebar nw-sidebar--compact">
+          <div className="nw-sidebar__head nw-sidebar__head--compact">
+            <span className="nw-brand">
+              <span className="nw-brand__mark"><NeuralwattMark size={14} /></span>
+              <span className="nw-brand__name">Neuralwatt</span>
+            </span>
+            {account ? (
+              <span className="nw-sidebar__acct" title={`${account.name}${summary ? ' · ' + summary.primary.label + ' ' + formatPercent(summary.primary.usedPercent) : ''}`}>
+                <span className={cx('nw-dot', summary?.health === 'exhausted' ? 'nw-dot--warn' : 'nw-dot--on')} />
+                <span className="nw-truncate">{account.name}</span>
+              </span>
+            ) : null}
+            <button type="button" className="nw-icon-btn" style={{ width: 22, height: 22 }} aria-label={t('refreshQuotas')} title={t('refreshQuotas')} onClick={() => { void refresh() }} disabled={refreshing || !account}>
+              {refreshing ? <Spinner /> : <IconRefresh size={13} />}
+            </button>
+          </div>
+          {!account ? (
+            <div className="nw-empty nw-empty--compact">
+              <span className="nw-empty__title">{t('noAccountTitle')}</span>
+              <span>{t('poolEmptyHint')}</span>
+            </div>
+          ) : compactMetrics.length > 0 ? (
+            <>
+              {quotaStale
+                ? (
+                  <div className="nw-sidebar__cache-note nw-sidebar__cache-note--compact" role="status">
+                    <Spinner />
+                    <span>{t('showingCachedQuota')}</span>
+                  </div>
+                )
+                : null}
+              <button
+                type="button"
+                className={cx('nw-compact-quota', quotaStale && 'nw-quota-view--cached')}
+                data-nw-cached={quotaStale ? 'true' : undefined}
+                aria-label={`${t('openDashboardAria')}: ${account.name}, ${compactMetrics.map(metric => `${metric.label} ${formatPercent(metric.usedPercent)}`).join(', ')}`}
+                title={`${account.name} — ${t('openDashboardAria')}`}
+                onClick={openDashboard}
+              >
+                {compactMetrics.map(metric => (
+                  <span className="nw-compact-row" key={metric.key}>
+                    <span className="nw-compact-row__top">
+                      <span className="nw-compact-row__label">{metric.label}</span>
+                      <span className="nw-compact-row__pct nw-num">{formatPercent(metric.usedPercent)}</span>
+                    </span>
+                    <span
+                      className="nw-bar nw-compact-row__bar" role="progressbar"
+                      aria-valuemin={0} aria-valuemax={100} aria-valuenow={clampPercent(metric.usedPercent ?? 0)}
+                      aria-label={metric.label}
+                    >
+                      <span className="nw-bar__fill" data-tone={metric.tone}
+                        style={{ width: `${clampPercent(metric.usedPercent ?? 0)}%` }} />
+                    </span>
+                  </span>
+                ))}
+              </button>
+            </>
+          ) : (
+            <div className="nw-empty"><span className="nw-empty__title">{t('quotaLoading')}</span></div>
+          )}
+          {account?.quotaError ? <div className="nw-small" style={{ color: 'var(--nw-bad)' }}>{t('quotaError')}: {account.quotaError}</div> : null}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="nw-root nw-sidebar-root" data-nw-scheme={scheme} data-nw-theme={state.config.theme}
@@ -92,7 +198,7 @@ export function SidebarCard(props: SidebarCardInjected & { wide?: boolean; initi
         </div>
 
         <div className="nw-sidebar__body" role="tabpanel">
-          {tab === 'quota' ? <QuotaTab account={account} summary={summary} stale={quotaStale} t={t} now={now} onOpenDashboard={() => { client.openPage() }} /> : (
+          {tab === 'quota' ? <QuotaTab account={account} summary={summary} stale={quotaStale} t={t} now={now} onOpenDashboard={openDashboard} /> : (
             <TrendTab
               range={range} onRange={setRange} report={trend} loading={trendLoading} error={trendError}
               stateUpdatedAt={state.updatedAt} t={t}

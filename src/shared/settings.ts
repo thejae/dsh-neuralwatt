@@ -5,6 +5,7 @@ import {
   MAX_ACCOUNTS,
   NUMERIC_LIMITS,
   RETRY_MODES,
+  SIDEBAR_VIEWS,
   THEME_MODES,
   TRANSPORTS,
   USAGE_DISPLAY_MODES,
@@ -103,6 +104,10 @@ export function validateSettingsPatch(input: unknown): SettingsPatch {
     if (typeof raw.showSidebar !== 'boolean') fail('Sidebar must be a boolean')
     patch.showSidebar = raw.showSidebar
   }
+  if ('sidebarView' in raw) {
+    if (!(SIDEBAR_VIEWS as readonly unknown[]).includes(raw.sidebarView)) fail('Sidebar view must be expanded, compact or minimal')
+    patch.sidebarView = raw.sidebarView as NeuralwattConfig['sidebarView']
+  }
   if ('theme' in raw) {
     if (!(THEME_MODES as readonly unknown[]).includes(raw.theme)) fail('Interface theme must be neuralwatt or harness')
     patch.theme = raw.theme as NeuralwattConfig['theme']
@@ -143,6 +148,7 @@ export function resolveConfig(raw: unknown): NeuralwattConfig {
   if (typeof source.enabled === 'boolean') config.enabled = source.enabled
   if (typeof source.autoEnableNewModels === 'boolean') config.autoEnableNewModels = source.autoEnableNewModels
   if (typeof source.showSidebar === 'boolean') config.showSidebar = source.showSidebar
+  if ((SIDEBAR_VIEWS as readonly unknown[]).includes(source.sidebarView)) config.sidebarView = source.sidebarView as NeuralwattConfig['sidebarView']
   if ((THEME_MODES as readonly unknown[]).includes(source.theme)) config.theme = source.theme as NeuralwattConfig['theme']
   if (typeof source.barberShopBars === 'boolean') config.barberShopBars = source.barberShopBars
   if ((USAGE_DISPLAY_MODES as readonly unknown[]).includes(source.usageDisplay)) config.usageDisplay = source.usageDisplay as NeuralwattConfig['usageDisplay']

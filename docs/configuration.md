@@ -55,14 +55,26 @@ Manage the provider and the account pool.
     Neuralwatt model.
   - **Always** — show the pill in every chat.
   - **Off** — never show it.
-- **Usage bars → Barber-shop hatch** (on by default): fills the unfilled
-  track of quota, usage, cost-share and composer-pill bars with Neuralwatt's
-  diagonal stripes, outlined by a subtle inner edge. The hatch follows the
-  active interface theme and light/dark scheme; turn it off for plain fill
-  tracks.
+- **Usage bars** offers two radio cards with live previews:
+  - **Barber-shop hatch** (on by default) — fills the unfilled track of quota,
+    usage, cost-share and composer-pill bars with Neuralwatt's diagonal
+    stripes, outlined by a subtle inner edge.
+  - **Solid track** — leaves the unfilled track as a plain fill.
+  The hatch follows the active interface theme and light/dark scheme, and the
+  previews update with the selected interface theme.
 - **Show sidebar usage card** toggles the Quota / Trend card above Settings.
   The plugin's usage dashboard page stays available from the sidebar panel list
   and by clicking the **Credits** row in the sidebar card or composer popover.
+- **Sidebar view** picks how much the sidebar card shows, with a live preview
+  on each radio card:
+  - **Expanded** (default) — account and refresh header, Quota / Trend tabs, the
+    full quota metrics and the footer with last-updated time and TPS.
+  - **Compact** — a slimmer card with two quota tracks (period allowance and
+    daily free energy), the account name and refresh button. No tabs, footer or
+    credits row; clicking opens the usage dashboard.
+  - **Minimal** — a single centered quota pill that opens the usage dashboard.
+    No card header or tabs.
+  The choice is saved as `sidebarView` in the plugin config.
 
 ### Advanced
 

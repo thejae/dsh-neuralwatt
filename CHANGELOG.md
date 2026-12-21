@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Settings → Neuralwatt → Appearance → Usage bars**: the hatch setting is now
+  a two-card picker with live previews for **Barber-shop hatch** (default) and
+  **Solid track**, matching the Interface theme and Sidebar view pickers. The
+  choice is still saved as `barberShopBars`.
+- **Settings → Neuralwatt → Appearance → Sidebar view**: choose **Expanded**
+  (the existing Quota / Trend card), **Compact** (a shorter card with period
+  allowance and daily free energy bars) or **Minimal** (a single quota pill).
+  Each radio card shows a live preview, like the Interface theme picker, and
+  the choice is saved as `sidebarView` in the plugin config.
+
 ## [0.3.0] - 2026-12-21
 
 ### Added
