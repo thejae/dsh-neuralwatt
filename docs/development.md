@@ -11,7 +11,7 @@
 npm install
 npm run build       # bundles lib/index.js (Host) and lib/client.js (Client) with esbuild
 npm run typecheck   # tsc --noEmit
-npm test            # vitest: 88 tests
+npm test            # vitest: 93 tests
 npm run check       # manifest, exports, locale metadata, icon, bundle and UTF-8 hygiene
 npm run verify      # build + typecheck + tests + check
 npm run screenshots # regenerate assets/readme/*.png with fictional sample data
