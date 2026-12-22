@@ -483,6 +483,13 @@ export const PLUGIN_CSS = `
 .nw-table td { padding: 9px 8px; border-bottom: 1px solid var(--nw-border); vertical-align: middle; white-space: nowrap; }
 .nw-table tr:last-child td { border-bottom: 0; }
 .nw-table th.nw-right, .nw-table td.nw-right { text-align: right; }
+.nw-table th .nw-sort { display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: none; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.nw-table th .nw-sort:hover { color: var(--nw-fg); }
+.nw-table th .nw-sort:focus-visible { outline: 2px solid var(--nw-accent); outline-offset: 2px; border-radius: 3px; }
+.nw-sort__arrow { font-size: 9px; line-height: 1; opacity: 0.35; }
+.nw-sort__arrow--on { opacity: 1; color: var(--nw-accent); }
+.nw-table th .nw-sort:hover .nw-sort__arrow { opacity: 0.7; }
+.nw-table th .nw-sort:hover .nw-sort__arrow--on { opacity: 1; }
 .nw-table td.nw-wrap-cell { white-space: normal; min-width: 160px; }
 .nw-table__primary { font-weight: 600; }
 .nw-table__sub { display: block; font-size: 11px; color: var(--nw-fg3); margin-top: 1px; }

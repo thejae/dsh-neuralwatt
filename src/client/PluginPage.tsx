@@ -1,8 +1,9 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import {
   ANALYTICS_RANGES, type AccountView, type AnalyticsBucket, type AnalyticsRange, type AnalyticsReport,
+  type UsageRecord,
 } from '../shared/types.ts'
-import { tokensPerSecond } from '../shared/analytics.ts'
+import { decodeTokensPerSecond, recordTotalTokens, tokensPerSecond } from '../shared/analytics.ts'
 import {
   clampPercent, cx, formatDuration, formatKwh, formatPercent, formatTokPerSec, formatTokPerSecNumber, formatTokens, formatUsd,
 } from '../shared/format.ts'
@@ -21,6 +22,57 @@ export interface PluginPageInjected {
 }
 
 type Metric = 'tokens' | 'cost' | 'energy' | 'requests' | 'speed' | 'decode'
+
+type RecentSortKey = 'time' | 'model' | 'account' | 'tokens' | 'energy' | 'cost' | 'latency' | 'e2e' | 'decode'
+type SortDir = 'asc' | 'desc'
+
+interface RecentSort {
+  key: RecentSortKey
+  dir: SortDir
+}
+
+const DEFAULT_RECENT_SORT: RecentSort = { key: 'time', dir: 'desc' }
+
+function compareText(a: string, b: string): number {
+  return a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' })
+}
+
+function compareOptional(a: number | undefined, b: number | undefined, dir: SortDir): number {
+  const aValid = typeof a === 'number' && Number.isFinite(a)
+  const bValid = typeof b === 'number' && Number.isFinite(b)
+  if (!aValid && !bValid) return 0
+  if (!aValid) return 1
+  if (!bValid) return -1
+  return (a - b) * (dir === 'asc' ? 1 : -1)
+}
+
+/**
+ * Order the Recent requests rows. Missing numeric values (untimed requests,
+ * records without a decode window) always sort to the bottom, whichever
+ * direction is active; equal values keep the report's newest-first order.
+ */
+export function sortRecentRequests(records: readonly UsageRecord[], sort: RecentSort): UsageRecord[] {
+  const dir = sort.dir
+  return [...records].sort((a, b) => {
+    switch (sort.key) {
+      case 'time': return (a.at - b.at) * (dir === 'asc' ? 1 : -1)
+      case 'model': return compareText(a.requestedModel || a.model, b.requestedModel || b.model) * (dir === 'asc' ? 1 : -1)
+      case 'account': return compareText(a.accountName || a.accountId, b.accountName || b.accountId) * (dir === 'asc' ? 1 : -1)
+      case 'tokens': return (recordTotalTokens(a) - recordTotalTokens(b)) * (dir === 'asc' ? 1 : -1)
+      case 'energy': return compareOptional(a.energyKwh, b.energyKwh, dir)
+      case 'cost': return compareOptional(a.costUsd, b.costUsd, dir)
+      case 'latency': return compareOptional(a.durationMs, b.durationMs, dir)
+      case 'e2e': return compareOptional(tokensPerSecond(a) ?? undefined, tokensPerSecond(b) ?? undefined, dir)
+      case 'decode': return compareOptional(decodeTokensPerSecond(a) ?? undefined, decodeTokensPerSecond(b) ?? undefined, dir)
+    }
+  })
+}
+
+/** Clicking a header toggles its direction; a new column starts at its useful end. */
+export function nextRecentSort(current: RecentSort, key: RecentSortKey): RecentSort {
+  if (current.key === key) return { key, dir: current.dir === 'asc' ? 'desc' : 'asc' }
+  return { key, dir: key === 'model' || key === 'account' ? 'asc' : 'desc' }
+}
 
 const RANGE_LABEL: Record<AnalyticsRange, string> = {
   today: 'rangeToday', '7d': 'range7', '30d': 'range30', '90d': 'range90',
@@ -42,6 +94,7 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
+  const [recentSort, setRecentSort] = useState<RecentSort>(DEFAULT_RECENT_SORT)
   const state = snapshot.state
 
   const effectiveAccount = account !== 'all' && state?.accounts.some(item => item.id === account) ? account : 'all'
@@ -67,6 +120,10 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
   const hasRequests = current !== null && current.totals.requests > 0
   const hasSpeedData = current !== null && current.totals.medianTokensPerSecond !== null
   const hasDecodeData = current !== null && current.totals.medianDecodeTokensPerSecond !== null
+  const sortedRecent = useMemo(
+    () => current ? sortRecentRequests(current.recent, recentSort) : [],
+    [current, recentSort],
+  )
   const speedUnavailable = metric === 'speed' && hasRequests && !hasSpeedData
   const decodeUnavailable = metric === 'decode' && hasRequests && !hasDecodeData
   const rateUnavailable = speedUnavailable || decodeUnavailable
@@ -234,14 +291,21 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
                 <table className="nw-table">
                   <thead>
                     <tr>
-                      <th>{t('columnTime')}</th><th>{t('columnModel')}</th><th>{t('columnAccount')}</th>
-                      <th className="nw-right">{t('columnTokens')}</th><th className="nw-right">{t('columnEnergy')}</th>
-                      <th className="nw-right">{t('columnCost')}</th><th className="nw-right">{t('columnLatency')}</th>
-                      <th className="nw-right" title={t('tokPerSecHint')}>{t('columnTokPerSec')}</th>
+                      <SortHeader label={t('columnTime')} sortKey="time" sort={recentSort} onSort={setRecentSort} t={t} />
+                      <SortHeader label={t('columnModel')} sortKey="model" sort={recentSort} onSort={setRecentSort} t={t} />
+                      <SortHeader label={t('columnAccount')} sortKey="account" sort={recentSort} onSort={setRecentSort} t={t} />
+                      <SortHeader label={t('columnTokens')} sortKey="tokens" sort={recentSort} onSort={setRecentSort} right t={t} />
+                      <SortHeader label={t('columnEnergy')} sortKey="energy" sort={recentSort} onSort={setRecentSort} right t={t} />
+                      <SortHeader label={t('columnCost')} sortKey="cost" sort={recentSort} onSort={setRecentSort} right t={t} />
+                      <SortHeader label={t('columnLatency')} sortKey="latency" sort={recentSort} onSort={setRecentSort} right t={t} />
+                      <SortHeader label={t('columnTokPerSec')} sortKey="e2e" sort={recentSort} onSort={setRecentSort} right
+                        title={t('tokPerSecHint')} t={t} />
+                      <SortHeader label={t('columnTpsDecode')} sortKey="decode" sort={recentSort} onSort={setRecentSort} right
+                        title={t('decodeTokPerSecHint')} t={t} />
                     </tr>
                   </thead>
                   <tbody>
-                    {current.recent.map((record, index) => (
+                    {sortedRecent.map((record, index) => (
                       <tr key={`${record.at}-${index}`}>
                         <td className="nw-recent-time">{formatDateTime(record.at)}</td>
                         <td className="nw-wrap-cell"><span className="nw-table__primary">{record.requestedModel || record.model}</span></td>
@@ -252,6 +316,7 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
                         <td className="nw-right nw-num">{record.costUsd !== undefined ? formatUsd(record.costUsd) : '—'}</td>
                         <td className="nw-right nw-num">{record.durationMs !== undefined ? formatDuration(record.durationMs) : '—'}</td>
                         <td className="nw-right nw-num" title={t('tokPerSecHint')}>{formatTokPerSec(tokensPerSecond(record))}</td>
+                        <td className="nw-right nw-num" title={t('decodeTokPerSecHint')}>{formatTokPerSec(decodeTokensPerSecond(record))}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -277,6 +342,35 @@ function Kpi({ label, value, meta, title }: { label: string; value: string; meta
       <span className="nw-kpi__value">{value}</span>
       <span className="nw-kpi__meta nw-truncate">{meta}</span>
     </div>
+  )
+}
+
+function SortHeader({ label, sortKey, sort, onSort, right, title, t }: {
+  label: string
+  sortKey: RecentSortKey
+  sort: RecentSort
+  onSort: (update: (current: RecentSort) => RecentSort) => void
+  right?: boolean
+  title?: string
+  t: TranslateFn
+}) {
+  const active = sort.key === sortKey
+  const ariaSort = active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'
+  return (
+    <th className={right ? 'nw-right' : undefined} aria-sort={ariaSort}>
+      <button
+        type="button"
+        className="nw-sort"
+        title={title ?? t('sortBy', { column: label })}
+        aria-label={t('sortBy', { column: label })}
+        onClick={() => onSort(current => nextRecentSort(current, sortKey))}
+      >
+        {label}
+        <span className={cx('nw-sort__arrow', active && 'nw-sort__arrow--on')} aria-hidden="true">
+          {active ? (sort.dir === 'asc' ? '▲' : '▼') : '↕'}
+        </span>
+      </button>
+    </th>
   )
 }
 

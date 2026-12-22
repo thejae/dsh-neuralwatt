@@ -4,7 +4,7 @@ import { SettingsSection } from '../src/client/SettingsSection.tsx'
 import { SidebarCard, TrendTab } from '../src/client/SidebarCard.tsx'
 import { ComposerUsage } from '../src/client/ComposerUsage.tsx'
 import { QuotaPopoverBody } from '../src/client/QuotaPopover.tsx'
-import { PluginPage } from '../src/client/PluginPage.tsx'
+import { PluginPage, nextRecentSort, sortRecentRequests } from '../src/client/PluginPage.tsx'
 import { OverviewTab } from '../src/client/settings/OverviewTab.tsx'
 import { ModelsTab } from '../src/client/settings/ModelsTab.tsx'
 import { AppearanceTab } from '../src/client/settings/AppearanceTab.tsx'
@@ -532,6 +532,14 @@ describe('client components render server-side without crashing', () => {
     // Recent requests include a per-request tok/s column.
     expect(page).toContain('columnTokPerSec')
     expect(page).toContain('476 tok/s')
+    // ...and a decode TPS column (2000 output tokens over a 3.5 s window).
+    expect(page).toContain('columnTpsDecode')
+    expect(page).toContain('571 tok/s')
+    expect(page).toContain('227 tok/s')
+    // Every Recent requests header toggles sorting; Time starts newest first.
+    expect(page.match(/class="nw-sort"/g)?.length).toBe(9)
+    expect(page).toContain('aria-sort="descending"')
+    expect(page.match(/aria-sort="none"/g)?.length).toBe(8)
     // The Daily activity metric switcher gains end-to-end and decode throughput views.
     expect(page).toContain('metricTokPerSec')
     expect(page).toContain('metricTpsDecode')
@@ -596,6 +604,36 @@ describe('client components render server-side without crashing', () => {
     expect(rateBands(speedChart).every(band => band.width === rateBands(speedChart)[0]!.width)).toBe(true)
     expect(rateBands(decodeChart).every(band => band.width === rateBands(speedChart)[0]!.width)).toBe(true)
     expect(rateBands(speedChart)[0]!.width).not.toBe(barWidths(page)[0])
+  })
+
+  it('sorts recent requests by every column, keeping missing values last', () => {
+    const base = { accountId: 'acc1', inputTokens: 0, outputTokens: 0, cachedTokens: 0 }
+    const records: UsageRecord[] = [
+      // E2E 50 tok/s, decode 67 tok/s (100 tokens / 1.5 s).
+      { ...base, at: 1_000, accountName: 'Beta', model: 'm-b', inputTokens: 500, outputTokens: 100, energyKwh: 0.2, costUsd: 0.03, durationMs: 2_000, decodeMs: 1_500 },
+      // Untimed and burst-delivered: no E2E rate, no decode window.
+      { ...base, at: 3_000, accountName: 'Alpha', model: 'm-a', inputTokens: 100, outputTokens: 200, costUsd: 0.01 },
+      // E2E 50 tok/s, decode 100 tok/s (50 tokens / 0.5 s).
+      { ...base, at: 2_000, accountName: 'Gamma', model: 'm-c', inputTokens: 50, outputTokens: 50, energyKwh: 0.1, costUsd: 0.02, durationMs: 1_000, decodeMs: 500 },
+    ]
+    const times = (sort: Parameters<typeof sortRecentRequests>[1]) => sortRecentRequests(records, sort).map(record => record.at)
+
+    expect(times({ key: 'time', dir: 'desc' })).toEqual([3_000, 2_000, 1_000])
+    expect(times({ key: 'time', dir: 'asc' })).toEqual([1_000, 2_000, 3_000])
+    expect(times({ key: 'model', dir: 'asc' })).toEqual([3_000, 1_000, 2_000])
+    expect(times({ key: 'account', dir: 'asc' })).toEqual([3_000, 1_000, 2_000])
+    expect(times({ key: 'tokens', dir: 'desc' })).toEqual([1_000, 3_000, 2_000])
+    expect(times({ key: 'energy', dir: 'desc' })).toEqual([1_000, 2_000, 3_000])
+    expect(times({ key: 'energy', dir: 'asc' })).toEqual([2_000, 1_000, 3_000])
+    expect(times({ key: 'cost', dir: 'asc' })).toEqual([3_000, 2_000, 1_000])
+    expect(times({ key: 'latency', dir: 'desc' })).toEqual([1_000, 2_000, 3_000])
+    expect(times({ key: 'e2e', dir: 'desc' })).toEqual([1_000, 2_000, 3_000])
+    expect(times({ key: 'decode', dir: 'desc' })).toEqual([2_000, 1_000, 3_000])
+    expect(times({ key: 'decode', dir: 'asc' })).toEqual([1_000, 2_000, 3_000])
+
+    expect(nextRecentSort({ key: 'time', dir: 'desc' }, 'time')).toEqual({ key: 'time', dir: 'asc' })
+    expect(nextRecentSort({ key: 'time', dir: 'desc' }, 'model')).toEqual({ key: 'model', dir: 'asc' })
+    expect(nextRecentSort({ key: 'model', dir: 'asc' }, 'decode')).toEqual({ key: 'decode', dir: 'desc' })
   })
 
   it('keeps throughput value labels legible across light and dark themes', () => {

@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- The Usage dashboard's **Recent requests** table now includes a **TPS (decode)**
+  column beside **E2E tok/s**, and every column header can be clicked to sort
+  the table (click again to reverse). Requests without a value for the sorted
+  column always stay at the bottom.
+
 ## [0.4.1] - 2026-12-22
 
 ### Changed

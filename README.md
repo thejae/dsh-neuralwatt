@@ -127,7 +127,7 @@ Choose how much the sidebar card shows in **Settings → Neuralwatt → Appearan
 | --- | --- |
 | **Composer pill** | Level-fill account usage; click for quota bars, reset times, last-updated time and (with 2+ accounts) per-chat account switching; the quota-metrics group opens the dashboard |
 | **Sidebar card** | **Expanded** (Quota / Trend tabs, footer), **Compact** (two quota bars) or **Minimal** (single quota pill); the quota-metrics group opens the dashboard |
-| **Usage dashboard** | Account/range filters, KPIs, switchable daily chart (tokens, cost, energy, requests), usage by model, live quotas, recent requests |
+| **Usage dashboard** | Account/range filters, KPIs, switchable daily chart (tokens, cost, energy, requests), usage by model, live quotas, sortable recent requests with E2E and decode TPS |
 | **Settings → Neuralwatt** | **Overview** (provider + account pool), **Models** (auto-enable, refresh, bulk select, details), **Appearance** (theme cards, barber-shop bar style picker, pill visibility, sidebar toggle and sidebar view picker), **Advanced** (gateway, proxy, timeouts, retries) |
 
 ## Contributing
