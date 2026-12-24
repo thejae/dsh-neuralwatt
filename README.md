@@ -6,7 +6,7 @@
 
 [![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-%3E%3D0.3.0--rc.1-0f766e?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white)](#requirements)
-[![Version](https://img.shields.io/badge/version-0.5.0-d55934?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.5.1-d55934?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-444444?style=flat-square)](LICENSE)
 
 
