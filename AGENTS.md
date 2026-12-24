@@ -17,8 +17,8 @@ Every release must update **all** of these channels from the same tagged commit:
 
 | Channel | What to do |
 | --- | --- |
-| GitHub | Push the release commit and annotated tag `v<version>`, then publish a GitHub Release for that tag using the version's [changelog](CHANGELOG.md) entry as its notes. |
-| npm | Publish `dsh-neuralwatt@<version>` publicly with `npm publish`. `prepublishOnly` runs `npm run verify` before upload. For a stable release, confirm npm's `latest` dist-tag points to the new version. |
+| GitHub | Push the release commit and annotated tag `v<version>`; the `Publish` workflow creates the GitHub Release from the version's [changelog](CHANGELOG.md) entry. |
+| npm | The `Publish` workflow publishes `dsh-neuralwatt@<version>` publicly using npm Trusted Publishing (OIDC); no npm token or OTP is involved. For a stable release, confirm npm's `latest` dist-tag points to the new version. |
 
 - Follow [Releasing to npm](docs/development.md#releasing-to-npm) for the
   version bump, changelog, rebuild, verification and tagging steps.
@@ -27,6 +27,5 @@ Every release must update **all** of these channels from the same tagged commit:
   **npm is a required release channel**.
 - Keep `package.json`, the lockfile, the changelog heading, the README version
   badge, the Git tag and the published npm version in sync.
-- Never publish over an existing npm version; bump it semantically. npm
-  authentication can require a browser passkey or OTP. Never commit tokens,
-  OTPs or authentication URLs.
+- Never publish over an existing npm version; bump it semantically. Never
+  commit tokens, OTPs or authentication URLs.

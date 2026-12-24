@@ -60,6 +60,10 @@ passes them.
 
 ## Releasing to npm
 
+Releases are published from the tag by
+[`.github/workflows/publish.yml`](../.github/workflows/publish.yml) using npm
+Trusted Publishing (OIDC), so no npm token or OTP is needed.
+
 1. Move the `[Unreleased]` entries in [CHANGELOG.md](../CHANGELOG.md) under the
    new version and date, then update the version badge in the README.
 2. Bump the package and lockfile with
@@ -67,9 +71,35 @@ passes them.
    `npm run build` so the committed bundles carry the new version.
 3. Run `npm run verify`, then inspect the package with `npm pack --dry-run`.
 4. Commit the release and create an annotated tag `v<version>`.
-5. Authenticate with `npm login` and publish with `npm publish` from the clean
-   tagged commit. The `prepublishOnly` script reruns `npm run verify` before the
-   tarball is uploaded. Push the release commit and tag.
+5. Push the release commit and the tag:
+
+   ```sh
+   git push origin main
+   git push origin v<version>
+   ```
+
+   The `Publish` workflow verifies the tagged commit, publishes
+   `dsh-neuralwatt@<version>` to npm with provenance, and creates the GitHub
+   Release from that version's changelog entry.
+6. Confirm both channels are live: the GitHub Release and the npm version, and
+   that npm's `latest` dist-tag points at it.
+
+### One-time npm setup
+
+On npmjs.com, open the package's **Settings → Trusted publishing** and add a
+GitHub Actions trusted publisher with:
+
+- Organization or user: `thejae`
+- Repository: `dsh-neuralwatt`
+- Workflow filename: `publish.yml` (exactly, including `.yml`)
+- Allowed actions: enable **Allow npm publish** (staged publishes are always
+  allowed, but approving a staged publish requires a maintainer's 2FA and
+  cannot be automated)
+
+The trusted publisher must complete its first successful publish within two
+days of creation or it expires. After the first automated release succeeds,
+set **Publishing access** to "Require two-factor authentication and disallow
+tokens" and revoke any unused automation tokens.
 
 ## Verification status (v0.2.9)
 
