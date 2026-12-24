@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Removed the upper bound from the declared DeepSeek Harness compatibility.
+  `engines.dsh` is now `>=0.3.0-rc.1`, keeping the same minimum version.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added

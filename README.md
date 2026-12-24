@@ -4,7 +4,7 @@
 
 **Energy-aware Neuralwatt models, a quota-aware account pool and usage analytics — built into DSH.**
 
-[![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-0.3.x-0f766e?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
+[![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-%3E%3D0.3.0--rc.1-0f766e?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white)](#requirements)
 [![Version](https://img.shields.io/badge/version-0.5.0-d55934?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-444444?style=flat-square)](LICENSE)
@@ -45,7 +45,7 @@
 
 ### Requirements
 
-- DeepSeek Harness `0.3.x` (`>=0.3.0-rc.1 <0.4.0-0`; verified on `0.3.0-rc.4`)
+- DeepSeek Harness `>=0.3.0-rc.1` (verified on `0.3.0-rc.4`)
 - A [Neuralwatt](https://portal.neuralwatt.com/) API key
 
 ### Install
