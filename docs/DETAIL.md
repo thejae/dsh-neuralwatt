@@ -33,7 +33,8 @@ while you chat.
   quota-metrics group in the sidebar card or composer popover. Filter by account
   and range (the page opens on the 7-day range by default), switch the daily
   chart between tokens, cost, energy, requests and two throughput views
-  (end-to-end tok/s and decode TPS), and review the
+  (end-to-end tok/s and decode TPS), follow each account's quota trajectory
+  and same-pace forecast against the 100% limit, and review the
   median end-to-end tok/s and median decode TPS overview cards (each with
   peak/low), usage by model, live account quotas and recent requests with
   per-request end-to-end tok/s. Usage by model and Live Accounts each span the

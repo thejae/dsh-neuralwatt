@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- The Usage dashboard now shows a **Quota trajectory** chart: each account's
+  current quota usage history and a dashed forecast at the same pace, with a
+  dotted 100% limit line and the range filter applied to the forecast horizon.
+
 ## [0.5.1] - 2026-12-24
 
 ### Changed

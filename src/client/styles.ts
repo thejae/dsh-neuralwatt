@@ -31,6 +31,12 @@ export const PLUGIN_CSS = `
   --nw-warn: #b9781a;
   --nw-bad: #c0432b;
   --nw-info: #3a6ea5;
+  --nw-series-1: #d55934;
+  --nw-series-2: #3a6ea5;
+  --nw-series-3: #2e8b85;
+  --nw-series-4: #7b61b5;
+  --nw-series-5: #b9781a;
+  --nw-series-6: #6b8e23;
   --nw-shadow: 0 18px 44px rgba(8, 26, 23, 0.16), 0 2px 6px rgba(8, 26, 23, 0.08);
   --nw-radius: 14px;
   --nw-font: var(--dsw-font-family-base, "Satoshi", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif);
@@ -67,6 +73,12 @@ export const PLUGIN_CSS = `
   --nw-warn: #f2a64a;
   --nw-bad: #f08a70;
   --nw-info: #7db7ea;
+  --nw-series-1: #e69274;
+  --nw-series-2: #7db7ea;
+  --nw-series-3: #5fb8b0;
+  --nw-series-4: #b49ae0;
+  --nw-series-5: #f2a64a;
+  --nw-series-6: #a8c66c;
   --nw-shadow: 0 18px 44px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 /* Harness native palette: every semantic variable maps onto a host theme token. */
@@ -476,6 +488,13 @@ export const PLUGIN_CSS = `
 .nw-legend-swatch--peak { background: var(--nw-rate-peak); }
 .nw-legend-swatch--median { background: var(--nw-rate-median); }
 .nw-legend-swatch--low { background: var(--nw-rate-low); }
+.nw-legend-line { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--nw-fg3); border-radius: 2px; }
+.nw-legend-line--forecast { border-top-style: dashed; }
+.nw-legend-line--limit { border-top-style: dotted; }
+.nw-trajectory-legend { display: flex; flex-wrap: wrap; gap: 5px 14px; font-size: 11.5px; color: var(--nw-fg2); }
+.nw-trajectory-legend__item { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.nw-trajectory-legend__name { font-weight: 600; color: var(--nw-fg); overflow-wrap: anywhere; }
+.nw-trajectory-legend__value { font-variant-numeric: tabular-nums; color: var(--nw-fg3); }
 .nw-chart__rate-label { fill: var(--nw-rate-ink); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; pointer-events: none; }
 .nw-table-wrap { overflow-x: auto; scrollbar-width: thin; margin: 0 -4px; }
 .nw-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }

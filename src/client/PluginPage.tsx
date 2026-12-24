@@ -5,8 +5,11 @@ import {
 } from '../shared/types.ts'
 import { decodeTokensPerSecond, recordTotalTokens, tokensPerSecond } from '../shared/analytics.ts'
 import {
-  clampPercent, cx, formatDuration, formatKwh, formatPercent, formatTokPerSec, formatTokPerSecNumber, formatTokens, formatUsd,
+  clampPercent, cx, formatClock, formatDuration, formatKwh, formatPercent, formatTokPerSec, formatTokPerSecNumber, formatTokens, formatUsd, shortDayLabel,
 } from '../shared/format.ts'
+import {
+  buildQuotaTrajectories, type QuotaTrajectoryChart, type QuotaTrajectoryResource,
+} from '../shared/trajectory.ts'
 import { errorText, type NeuralwattClient } from './client.ts'
 import { NeuralwattMark, IconRefresh } from './icons.tsx'
 import { formatAxisLabel, formatDateTime, formatTime, type TranslateFn } from './helpers.ts'
@@ -124,6 +127,14 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
     () => current ? sortRecentRequests(current.recent, recentSort) : [],
     [current, recentSort],
   )
+  const visibleAccounts = useMemo(
+    () => (state?.accounts ?? []).filter(item => effectiveAccount === 'all' || item.id === effectiveAccount),
+    [state?.accounts, effectiveAccount],
+  )
+  const trajectory = useMemo(
+    () => current ? buildQuotaTrajectories({ report: current, accounts: visibleAccounts, now }) : null,
+    [current, visibleAccounts, now],
+  )
   const speedUnavailable = metric === 'speed' && hasRequests && !hasSpeedData
   const decodeUnavailable = metric === 'decode' && hasRequests && !hasDecodeData
   const rateUnavailable = speedUnavailable || decodeUnavailable
@@ -184,6 +195,24 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
               title={t('decodeTokPerSecHint')}
             />
           </div>
+
+          <section className="nw-card nw-panel" aria-label={t('quotaTrajectory')}>
+            <div className="nw-panel__head">
+              <div>
+                <h2 className="nw-panel__title">{t('quotaTrajectory')}</h2>
+                {current
+                  ? <div className="nw-panel__meta">{t('quotaTrajectoryHint', { range: t(RANGE_LABEL[current.range]) })}</div>
+                  : null}
+              </div>
+            </div>
+            {current && trajectory && trajectory.trajectories.length > 0
+              ? <QuotaTrajectoryPlot chart={trajectory} t={t} />
+              : <div className="nw-empty" style={{ alignItems: 'center', textAlign: 'center', padding: '28px 0' }}>
+                  {loading || !current
+                    ? <span className="nw-row"><Spinner /> {t('loading')}</span>
+                    : <span>{t('quotaTrajectoryEmpty')}</span>}
+                </div>}
+          </section>
 
           <section className="nw-card nw-panel" aria-label={t('dailyActivity')}>
             <div className="nw-panel__head">
@@ -485,6 +514,135 @@ function layoutRateLabels(
     { band: 'low', text: formatTokPerSecNumber(sample.low), y: lowY },
   ]
   return rows
+}
+
+const TRAJECTORY_COLORS = [
+  'var(--nw-series-1)', 'var(--nw-series-2)', 'var(--nw-series-3)',
+  'var(--nw-series-4)', 'var(--nw-series-5)', 'var(--nw-series-6)',
+]
+
+const TRAJECTORY_PLOT = { width: 660, height: 196, left: 44, right: 644, top: 14, bottom: 166 }
+
+function trajectoryResourceLabel(resource: QuotaTrajectoryResource, t: TranslateFn): string {
+  if (resource === 'period') return t('trajectoryResourcePeriod')
+  if (resource === 'credits') return t('trajectoryResourceCredits')
+  return t('trajectoryResourceKey')
+}
+
+function trajectoryPath(
+  points: readonly { at: number; percent: number }[],
+  xOf: (at: number) => number,
+  yOf: (percent: number) => number,
+): string {
+  return points.map((point, index) => `${index === 0 ? 'M' : 'L'}${xOf(point.at).toFixed(2)} ${yOf(point.percent).toFixed(2)}`).join(' ')
+}
+
+function QuotaTrajectoryPlot({ chart, t }: { chart: QuotaTrajectoryChart; t: TranslateFn }) {
+  const plotWidth = TRAJECTORY_PLOT.right - TRAJECTORY_PLOT.left
+  const plotHeight = TRAJECTORY_PLOT.bottom - TRAJECTORY_PLOT.top
+  const span = Math.max(1, chart.endAt - chart.startAt)
+  const xOf = (at: number) => TRAJECTORY_PLOT.left + (Math.min(chart.endAt, Math.max(chart.startAt, at)) - chart.startAt) / span * plotWidth
+  const peak = Math.max(
+    100,
+    ...chart.trajectories.flatMap(item => [item.currentPercent, item.projectedPercent, ...item.history.map(point => point.percent)]),
+  )
+  const yMax = Math.max(100, Math.ceil((peak + 5) / 50) * 50)
+  const yOf = (percent: number) => TRAJECTORY_PLOT.bottom - Math.min(yMax, Math.max(0, percent)) / yMax * plotHeight
+  const gridValues: number[] = []
+  for (let value = 0; value <= yMax; value += 50) gridValues.push(value)
+  const nowX = xOf(chart.now)
+  const locale = chart.locale || 'en'
+  const spanDays = span / 86_400_000
+  const tickCount = 4
+  const ticks = Array.from({ length: tickCount }, (_, index) => chart.startAt + (span * index) / (tickCount - 1))
+  const tickLabel = (timestamp: number): string => {
+    const day = shortDayLabel(timestamp, locale)
+    return spanDays < 2 ? `${day} ${formatClock(timestamp, locale)}` : day
+  }
+  const nowLabelAnchor = nowX > TRAJECTORY_PLOT.left + plotWidth * 0.72 ? 'end' : 'start'
+  const nowLabelX = nowLabelAnchor === 'end' ? nowX - 4 : nowX + 4
+  return (
+    <div>
+      <svg className="nw-chart" viewBox={`0 0 ${TRAJECTORY_PLOT.width} ${TRAJECTORY_PLOT.height}`} role="img" aria-label={t('quotaTrajectory')}>
+        {gridValues.map(value => {
+          const y = yOf(value)
+          return (
+            <g key={value}>
+              <line
+                x1={TRAJECTORY_PLOT.left} x2={TRAJECTORY_PLOT.right} y1={y} y2={y}
+                stroke={value === 100 ? 'var(--nw-fg3)' : 'var(--nw-border)'}
+                strokeDasharray={value === 100 ? '4 4' : undefined}
+              />
+              <text x={TRAJECTORY_PLOT.left - 8} y={y + 3.5} textAnchor="end" fontSize="10" fill="var(--nw-fg3)">{value}%</text>
+            </g>
+          )
+        })}
+        <line x1={nowX} x2={nowX} y1={TRAJECTORY_PLOT.top} y2={TRAJECTORY_PLOT.bottom} stroke="var(--nw-border-strong)" strokeDasharray="2 4" />
+        <text x={nowLabelX} y={TRAJECTORY_PLOT.top - 3} textAnchor={nowLabelAnchor} fontSize="9" fill="var(--nw-fg3)">{t('trajectoryNow')}</text>
+        {ticks.map((timestamp, index) => {
+          const anchor = index === 0 ? 'start' : index === ticks.length - 1 ? 'end' : 'middle'
+          return (
+            <text key={timestamp} x={xOf(timestamp)} y={TRAJECTORY_PLOT.bottom + 16} textAnchor={anchor} fontSize="10" fill="var(--nw-fg3)">
+              {tickLabel(timestamp)}
+            </text>
+          )
+        })}
+        {chart.trajectories.map((item, index) => {
+          const color = TRAJECTORY_COLORS[index % TRAJECTORY_COLORS.length]!
+          const resource = trajectoryResourceLabel(item.resource, t)
+          const rate = t('trajectoryPerDay', { rate: formatPercent(item.averagePercentPerDay) })
+          const limitNote = item.hitsLimitAt === null
+            ? null
+            : item.currentPercent >= 100
+              ? t('trajectoryLimitReached')
+              : t('trajectoryReachesLimit', { date: shortDayLabel(item.hitsLimitAt, locale) })
+          const tip = t('trajectoryTooltip', {
+            name: item.name, resource, rate,
+            current: formatPercent(item.currentPercent),
+            projected: formatPercent(item.projectedPercent),
+          }) + (limitNote ? ` · ${limitNote}` : '')
+          const currentY = yOf(item.currentPercent)
+          const projectedY = yOf(item.projectedPercent)
+          return (
+            <g key={item.accountId}>
+              <path d={trajectoryPath(item.history, xOf, yOf)} fill="none" stroke={color} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />
+              <path d={trajectoryPath(item.forecast, xOf, yOf)} fill="none" stroke={color} strokeWidth="1.8" strokeDasharray="4 4" strokeLinejoin="round" strokeLinecap="round" />
+              <circle cx={nowX} cy={currentY} r="3.2" fill={color} stroke="var(--nw-surface)" strokeWidth="1">
+                <title>{tip}</title>
+              </circle>
+              <circle cx={xOf(item.horizonAt)} cy={projectedY} r="3" fill="var(--nw-surface)" stroke={color} strokeWidth="1.8">
+                <title>{tip}</title>
+              </circle>
+            </g>
+          )
+        })}
+      </svg>
+      <div className="nw-chart-legend">
+        <span><span className="nw-legend-line" />{t('trajectoryUsage')}</span>
+        <span><span className="nw-legend-line nw-legend-line--forecast" />{t('trajectoryForecast')}</span>
+        <span><span className="nw-legend-line nw-legend-line--limit" />{t('trajectoryLimit')}</span>
+      </div>
+      <div className="nw-trajectory-legend">
+        {chart.trajectories.map((item, index) => {
+          const color = TRAJECTORY_COLORS[index % TRAJECTORY_COLORS.length]!
+          const limitNote = item.hitsLimitAt === null
+            ? null
+            : item.currentPercent >= 100
+              ? t('trajectoryLimitReached')
+              : t('trajectoryReachesLimit', { date: shortDayLabel(item.hitsLimitAt, locale) })
+          return (
+            <span className="nw-trajectory-legend__item" key={item.accountId}>
+              <span className="nw-legend-line" style={{ borderColor: color }} />
+              <span className="nw-trajectory-legend__name">{item.name}</span>
+              <span className="nw-trajectory-legend__value">
+                {formatPercent(item.currentPercent)} → {formatPercent(item.projectedPercent)}{limitNote ? ` · ${limitNote}` : ''}
+              </span>
+            </span>
+          )
+        })}
+      </div>
+    </div>
+  )
 }
 
 function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric: Metric; t: TranslateFn }) {

@@ -268,6 +268,35 @@ describe('client components render server-side without crashing', () => {
     expect(page).toContain('Main Account')
   })
 
+  it('renders the quota trajectory panel with per-account forecast lines', () => {
+    const state = makeState()
+    const client = fakeClient(state)
+    const page = renderToStaticMarkup(
+      <PluginPage client={client} t={t} initialRange="30d" initialReport={state.analytics} />,
+    )
+    expect(page).toContain('aria-label="quotaTrajectory"')
+    expect(page).toContain('quotaTrajectoryHint:{&quot;range&quot;:&quot;range30&quot;}')
+    expect(page).toContain('trajectoryUsage')
+    expect(page).toContain('trajectoryForecast')
+    expect(page).toContain('trajectoryLimit')
+    expect(page).toContain('stroke-dasharray="4 4"')
+    expect(page).toMatch(/nw-trajectory-legend__name">Main Account</)
+    expect(page.indexOf('aria-label="quotaTrajectory"')).toBeLessThan(page.indexOf('aria-label="dailyActivity"'))
+
+    const multi = makeState()
+    multi.accounts[1]!.quota = {
+      fetchedAt: Date.now(),
+      balance: { creditsRemainingUsd: 40, totalCreditsUsd: 50, creditsUsedUsd: 10 },
+      usage: null, subscription: null, dailyFreeEnergy: null, key: null,
+    }
+    multi.accounts[1]!.quotaSummary = summarizeQuota(multi.accounts[1]!.quota)
+    const two = renderToStaticMarkup(
+      <PluginPage client={fakeClient(multi)} t={t} initialRange="30d" initialReport={multi.analytics} />,
+    )
+    expect(two.match(/nw-trajectory-legend__name/g)?.length).toBe(2)
+    expect(two).toContain('Backup')
+  })
+
   it('renders the sidebar footer and one clickable quota group according to the saved account count', () => {
     const state = makeState()
     const two = renderToStaticMarkup(<SidebarCard client={fakeClient(state)} t={t} wide />)
@@ -545,8 +574,9 @@ describe('client components render server-side without crashing', () => {
     expect(page).toContain('metricTpsDecode')
 
     const chartOf = (markup: string): string => {
-      const start = markup.indexOf('<svg class="nw-chart"')
-      return markup.slice(start, markup.indexOf('</svg>', start) + '</svg>'.length)
+      const labelAt = markup.indexOf('aria-label="dailyActivity —')
+      const start = markup.lastIndexOf('<svg', labelAt)
+      return markup.slice(start, markup.indexOf('</svg>', labelAt) + '</svg>'.length)
     }
     const barWidths = (markup: string): string[] => [...chartOf(markup).matchAll(/<rect x="[^"]+" y="[^"]+" width="([^"]+)" height="[^"]+" rx=/g)].map(match => match[1]!)
     const rateBands = (chart: string): { band: string; width: string; top: string }[] => [

@@ -1,5 +1,6 @@
 import type {
   AccountBreakdownRow,
+  AccountDailyUsage,
   AnalyticsBucket,
   AnalyticsRange,
   AnalyticsReport,
@@ -115,6 +116,7 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
 
   const modelMap = new Map<string, ModelBreakdownRow>()
   const accountMap = new Map<string, AccountBreakdownRow>()
+  const dailyAccountMap = new Map<string, AccountDailyUsage>()
   const speedByDay = new Map<string, number[]>()
   const decodeByDay = new Map<string, number[]>()
   const allSpeeds: number[] = []
@@ -207,6 +209,16 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
     a.totalTokens += total
     a.costUsd += cost
     a.energyKwh += energy
+
+    const dailyKey = `${r.accountId}\u0000${dayKey}`
+    let daily = dailyAccountMap.get(dailyKey)
+    if (!daily) {
+      daily = { accountId: r.accountId, date: dayKey, requests: 0, costUsd: 0, energyKwh: 0 }
+      dailyAccountMap.set(dailyKey, daily)
+    }
+    daily.requests += 1
+    daily.costUsd += cost
+    daily.energyKwh += energy
   }
 
   for (const bucket of buckets) {
@@ -245,8 +257,9 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
     }))
     .sort((a, b) => b.costUsd - a.costUsd || b.totalTokens - a.totalTokens)
   const byAccount = [...accountMap.values()].sort((a, b) => b.costUsd - a.costUsd || b.totalTokens - a.totalTokens)
+  const dailyByAccount = [...dailyAccountMap.values()].sort((a, b) => a.accountId.localeCompare(b.accountId) || a.date.localeCompare(b.date))
   recent.sort((a, b) => b.at - a.at)
   return {
-    range, from, to, totals, buckets, byModel, byAccount, recent: recent.slice(0, 10), generatedAt: now,
+    range, locale, from, to, totals, buckets, byModel, byAccount, dailyByAccount, recent: recent.slice(0, 10), generatedAt: now,
   }
 }

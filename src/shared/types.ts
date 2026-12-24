@@ -388,14 +388,27 @@ export interface AccountBreakdownRow {
   energyKwh: number
 }
 
+/** One account's usage on one local calendar day inside the analytics range. */
+export interface AccountDailyUsage {
+  accountId: string
+  date: string
+  requests: number
+  costUsd: number
+  energyKwh: number
+}
+
 export interface AnalyticsReport {
   range: AnalyticsRange
+  /** Locale used for the report's day labels. */
+  locale: string
   from: number
   to: number
   totals: AnalyticsTotals
   buckets: AnalyticsBucket[]
   byModel: ModelBreakdownRow[]
   byAccount: AccountBreakdownRow[]
+  /** Sparse per-account daily usage inside the range, for per-account charts. */
+  dailyByAccount: AccountDailyUsage[]
   /** Most recent requests inside the range, newest first (at most 10). */
   recent: UsageRecord[]
   generatedAt: number
