@@ -53,6 +53,28 @@ export interface BuildQuotaTrajectoryOptions {
   now: number
 }
 
+/**
+ * Interpolate a trajectory line at a timestamp, returning null outside the
+ * segment's time span. Used by chart hover tooltips to read the exact percent
+ * on a drawn solid (history) or dashed (forecast) line.
+ */
+export function trajectoryPercentAt(points: readonly TrajectoryPoint[], at: number): number | null {
+  if (points.length === 0) return null
+  const first = points[0]!
+  const last = points[points.length - 1]!
+  if (at < first.at || at > last.at) return null
+  for (let index = 1; index < points.length; index++) {
+    const previous = points[index - 1]!
+    const next = points[index]!
+    if (at <= next.at) {
+      if (next.at === previous.at) return next.percent
+      const ratio = (at - previous.at) / (next.at - previous.at)
+      return previous.percent + (next.percent - previous.percent) * ratio
+    }
+  }
+  return last.percent
+}
+
 interface ResourceBasis {
   resource: QuotaTrajectoryResource
   used: number

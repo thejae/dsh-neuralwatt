@@ -10,7 +10,10 @@ All notable changes to this project are documented here. The format follows
 
 - The Usage dashboard now shows a **Quota trajectory** chart: each account's
   current quota usage history and a dashed forecast at the same pace, with a
-  dotted 100% limit line and the range filter applied to the forecast horizon.
+  dashed 100% limit line and the range filter applied to the forecast horizon.
+  Hovering the chart shows a crosshair tooltip with each account's exact
+  usage or forecast percentage, and the legend swatches mirror the solid and
+  dashed lines.
 
 ## [0.5.1] - 2026-12-24
 

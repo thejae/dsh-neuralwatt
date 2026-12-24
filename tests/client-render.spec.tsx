@@ -281,6 +281,8 @@ describe('client components render server-side without crashing', () => {
     expect(page).toContain('trajectoryLimit')
     expect(page).toContain('stroke-dasharray="4 4"')
     expect(page).toMatch(/nw-trajectory-legend__name">Main Account</)
+    expect(page).toContain('nw-trajectory-swatch__usage')
+    expect(page).toContain('nw-trajectory-swatch__forecast')
     expect(page.indexOf('aria-label="quotaTrajectory"')).toBeLessThan(page.indexOf('aria-label="dailyActivity"'))
 
     const multi = makeState()

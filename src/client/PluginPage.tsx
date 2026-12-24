@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   ANALYTICS_RANGES, type AccountView, type AnalyticsBucket, type AnalyticsRange, type AnalyticsReport,
   type UsageRecord,
@@ -8,7 +8,7 @@ import {
   clampPercent, cx, formatClock, formatDuration, formatKwh, formatPercent, formatTokPerSec, formatTokPerSecNumber, formatTokens, formatUsd, shortDayLabel,
 } from '../shared/format.ts'
 import {
-  buildQuotaTrajectories, type QuotaTrajectoryChart, type QuotaTrajectoryResource,
+  buildQuotaTrajectories, trajectoryPercentAt, type QuotaTrajectoryChart, type QuotaTrajectoryResource,
 } from '../shared/trajectory.ts'
 import { errorText, type NeuralwattClient } from './client.ts'
 import { NeuralwattMark, IconRefresh } from './icons.tsx'
@@ -537,7 +537,33 @@ function trajectoryPath(
   return points.map((point, index) => `${index === 0 ? 'M' : 'L'}${xOf(point.at).toFixed(2)} ${yOf(point.percent).toFixed(2)}`).join(' ')
 }
 
+function TrajectorySwatch({
+  color = 'currentColor',
+  dash,
+  usageAndForecast = false,
+}: {
+  color?: string
+  dash?: string
+  usageAndForecast?: boolean
+}) {
+  if (usageAndForecast) {
+    return (
+      <svg className="nw-trajectory-swatch" width="34" height="8" viewBox="0 0 34 8" aria-hidden="true">
+        <line className="nw-trajectory-swatch__usage" x1="1" y1="4" x2="15" y2="4" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
+        <line className="nw-trajectory-swatch__forecast" x1="19" y1="4" x2="33" y2="4" stroke={color} strokeWidth="1.8" strokeDasharray="4 4" strokeLinecap="round" />
+      </svg>
+    )
+  }
+  return (
+    <svg className="nw-trajectory-swatch" width="26" height="8" viewBox="0 0 26 8" aria-hidden="true">
+      <line x1="1" y1="4" x2="25" y2="4" stroke={color} strokeWidth="1.8" strokeDasharray={dash} strokeLinecap="round" />
+    </svg>
+  )
+}
+
 function QuotaTrajectoryPlot({ chart, t }: { chart: QuotaTrajectoryChart; t: TranslateFn }) {
+  const [hoverAt, setHoverAt] = useState<number | null>(null)
+  const svgRef = useRef<SVGSVGElement>(null)
   const plotWidth = TRAJECTORY_PLOT.right - TRAJECTORY_PLOT.left
   const plotHeight = TRAJECTORY_PLOT.bottom - TRAJECTORY_PLOT.top
   const span = Math.max(1, chart.endAt - chart.startAt)
@@ -561,9 +587,51 @@ function QuotaTrajectoryPlot({ chart, t }: { chart: QuotaTrajectoryChart; t: Tra
   }
   const nowLabelAnchor = nowX > TRAJECTORY_PLOT.left + plotWidth * 0.72 ? 'end' : 'start'
   const nowLabelX = nowLabelAnchor === 'end' ? nowX - 4 : nowX + 4
+  const hover = hoverAt === null
+    ? null
+    : {
+        at: hoverAt,
+        x: xOf(hoverAt),
+        usage: hoverAt <= chart.now,
+        rows: chart.trajectories.map((item, index) => ({
+          item,
+          index,
+          percent: hoverAt <= chart.now
+            ? trajectoryPercentAt(item.history, hoverAt)
+            : trajectoryPercentAt(item.forecast, hoverAt),
+        })),
+      }
+  const tipAlign = hover === null
+    ? 'center'
+    : hover.x < TRAJECTORY_PLOT.left + plotWidth * 0.33
+      ? 'left'
+      : hover.x > TRAJECTORY_PLOT.left + plotWidth * 0.67
+        ? 'right'
+        : 'center'
+  const handlePointerMove = (event: ReactPointerEvent<SVGSVGElement>) => {
+    const svg = svgRef.current
+    if (!svg) return
+    const rect = svg.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return
+    const x = ((event.clientX - rect.left) / rect.width) * TRAJECTORY_PLOT.width
+    const y = ((event.clientY - rect.top) / rect.height) * TRAJECTORY_PLOT.height
+    if (x < TRAJECTORY_PLOT.left || x > TRAJECTORY_PLOT.right || y < TRAJECTORY_PLOT.top || y > TRAJECTORY_PLOT.bottom) {
+      setHoverAt(null)
+      return
+    }
+    setHoverAt(chart.startAt + ((x - TRAJECTORY_PLOT.left) / plotWidth) * span)
+  }
   return (
-    <div>
-      <svg className="nw-chart" viewBox={`0 0 ${TRAJECTORY_PLOT.width} ${TRAJECTORY_PLOT.height}`} role="img" aria-label={t('quotaTrajectory')}>
+    <div className="nw-trajectory-chart">
+      <svg
+        ref={svgRef}
+        className="nw-chart"
+        viewBox={`0 0 ${TRAJECTORY_PLOT.width} ${TRAJECTORY_PLOT.height}`}
+        role="img"
+        aria-label={t('quotaTrajectory')}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={() => setHoverAt(null)}
+      >
         {gridValues.map(value => {
           const y = yOf(value)
           return (
@@ -589,38 +657,70 @@ function QuotaTrajectoryPlot({ chart, t }: { chart: QuotaTrajectoryChart; t: Tra
         })}
         {chart.trajectories.map((item, index) => {
           const color = TRAJECTORY_COLORS[index % TRAJECTORY_COLORS.length]!
-          const resource = trajectoryResourceLabel(item.resource, t)
-          const rate = t('trajectoryPerDay', { rate: formatPercent(item.averagePercentPerDay) })
-          const limitNote = item.hitsLimitAt === null
-            ? null
-            : item.currentPercent >= 100
-              ? t('trajectoryLimitReached')
-              : t('trajectoryReachesLimit', { date: shortDayLabel(item.hitsLimitAt, locale) })
-          const tip = t('trajectoryTooltip', {
-            name: item.name, resource, rate,
-            current: formatPercent(item.currentPercent),
-            projected: formatPercent(item.projectedPercent),
-          }) + (limitNote ? ` · ${limitNote}` : '')
           const currentY = yOf(item.currentPercent)
           const projectedY = yOf(item.projectedPercent)
           return (
             <g key={item.accountId}>
               <path d={trajectoryPath(item.history, xOf, yOf)} fill="none" stroke={color} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" />
               <path d={trajectoryPath(item.forecast, xOf, yOf)} fill="none" stroke={color} strokeWidth="1.8" strokeDasharray="4 4" strokeLinejoin="round" strokeLinecap="round" />
-              <circle cx={nowX} cy={currentY} r="3.2" fill={color} stroke="var(--nw-surface)" strokeWidth="1">
-                <title>{tip}</title>
-              </circle>
-              <circle cx={xOf(item.horizonAt)} cy={projectedY} r="3" fill="var(--nw-surface)" stroke={color} strokeWidth="1.8">
-                <title>{tip}</title>
-              </circle>
+              <circle cx={nowX} cy={currentY} r="3.2" fill={color} stroke="var(--nw-surface)" strokeWidth="1" />
+              <circle cx={xOf(item.horizonAt)} cy={projectedY} r="3" fill="var(--nw-surface)" stroke={color} strokeWidth="1.8" />
             </g>
           )
         })}
+        {hover && (
+          <g className="nw-trajectory-crosshair" pointerEvents="none">
+            <line x1={hover.x} x2={hover.x} y1={TRAJECTORY_PLOT.top} y2={TRAJECTORY_PLOT.bottom} stroke="var(--nw-border-strong)" strokeDasharray="2 3" />
+            {hover.rows.map(row => row.percent === null ? null : (
+              <circle
+                key={row.item.accountId}
+                cx={hover.x}
+                cy={yOf(row.percent)}
+                r="3.2"
+                fill="var(--nw-surface)"
+                stroke={TRAJECTORY_COLORS[row.index % TRAJECTORY_COLORS.length]!}
+                strokeWidth="1.8"
+              />
+            ))}
+          </g>
+        )}
       </svg>
+      {hover && (
+        <div
+          className={`nw-trajectory-tooltip nw-trajectory-tooltip--${tipAlign}`}
+          style={{
+            left: `${(hover.x / TRAJECTORY_PLOT.width) * 100}%`,
+            top: `${(TRAJECTORY_PLOT.top / TRAJECTORY_PLOT.height) * 100}%`,
+          }}
+          role="tooltip"
+        >
+          <div className="nw-trajectory-tooltip__head">
+            <span className="nw-trajectory-tooltip__date">
+              {shortDayLabel(hover.at, locale)} {formatClock(hover.at, locale)}
+            </span>
+            <span className="nw-trajectory-tooltip__kind">
+              {hover.usage ? t('trajectoryUsage') : t('trajectoryForecast')}
+            </span>
+          </div>
+          {hover.rows.map(row => (
+            <div className="nw-trajectory-tooltip__row" key={row.item.accountId}>
+              <span
+                className="nw-trajectory-tooltip__dot"
+                style={{ background: TRAJECTORY_COLORS[row.index % TRAJECTORY_COLORS.length]! }}
+              />
+              <span className="nw-trajectory-tooltip__name">{row.item.name}</span>
+              <span className="nw-trajectory-tooltip__resource">{trajectoryResourceLabel(row.item.resource, t)}</span>
+              <span className="nw-trajectory-tooltip__value">
+                {row.percent === null ? '—' : formatPercent(row.percent)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="nw-chart-legend">
-        <span><span className="nw-legend-line" />{t('trajectoryUsage')}</span>
-        <span><span className="nw-legend-line nw-legend-line--forecast" />{t('trajectoryForecast')}</span>
-        <span><span className="nw-legend-line nw-legend-line--limit" />{t('trajectoryLimit')}</span>
+        <span><TrajectorySwatch />{t('trajectoryUsage')}</span>
+        <span><TrajectorySwatch dash="4 4" />{t('trajectoryForecast')}</span>
+        <span><TrajectorySwatch color="var(--nw-fg3)" dash="4 4" />{t('trajectoryLimit')}</span>
       </div>
       <div className="nw-trajectory-legend">
         {chart.trajectories.map((item, index) => {
@@ -632,7 +732,7 @@ function QuotaTrajectoryPlot({ chart, t }: { chart: QuotaTrajectoryChart; t: Tra
               : t('trajectoryReachesLimit', { date: shortDayLabel(item.hitsLimitAt, locale) })
           return (
             <span className="nw-trajectory-legend__item" key={item.accountId}>
-              <span className="nw-legend-line" style={{ borderColor: color }} />
+              <TrajectorySwatch color={color} usageAndForecast />
               <span className="nw-trajectory-legend__name">{item.name}</span>
               <span className="nw-trajectory-legend__value">
                 {formatPercent(item.currentPercent)} → {formatPercent(item.projectedPercent)}{limitNote ? ` · ${limitNote}` : ''}

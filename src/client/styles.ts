@@ -488,9 +488,25 @@ export const PLUGIN_CSS = `
 .nw-legend-swatch--peak { background: var(--nw-rate-peak); }
 .nw-legend-swatch--median { background: var(--nw-rate-median); }
 .nw-legend-swatch--low { background: var(--nw-rate-low); }
-.nw-legend-line { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--nw-fg3); border-radius: 2px; }
-.nw-legend-line--forecast { border-top-style: dashed; }
-.nw-legend-line--limit { border-top-style: dotted; }
+.nw-trajectory-chart { position: relative; }
+.nw-trajectory-swatch { display: block; flex: none; overflow: visible; }
+.nw-trajectory-tooltip {
+  position: absolute; z-index: 2; pointer-events: none; min-width: 150px; max-width: 230px;
+  padding: 7px 9px; border: 1px solid var(--nw-border); border-radius: 8px;
+  background: var(--nw-surface); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  font-size: 11.5px; color: var(--nw-fg2);
+}
+.nw-trajectory-tooltip--left { transform: translateX(-4px); }
+.nw-trajectory-tooltip--center { transform: translateX(-50%); }
+.nw-trajectory-tooltip--right { transform: translateX(calc(-100% + 4px)); }
+.nw-trajectory-tooltip__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.nw-trajectory-tooltip__date { font-weight: 600; color: var(--nw-fg); white-space: nowrap; }
+.nw-trajectory-tooltip__kind { color: var(--nw-fg3); text-transform: uppercase; letter-spacing: 0.04em; font-size: 10px; white-space: nowrap; }
+.nw-trajectory-tooltip__row { display: flex; align-items: center; gap: 6px; line-height: 1.55; }
+.nw-trajectory-tooltip__dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+.nw-trajectory-tooltip__name { color: var(--nw-fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nw-trajectory-tooltip__resource { color: var(--nw-fg3); font-size: 10.5px; white-space: nowrap; }
+.nw-trajectory-tooltip__value { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--nw-fg); white-space: nowrap; }
 .nw-trajectory-legend { display: flex; flex-wrap: wrap; gap: 5px 14px; font-size: 11.5px; color: var(--nw-fg2); }
 .nw-trajectory-legend__item { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .nw-trajectory-legend__name { font-weight: 600; color: var(--nw-fg); overflow-wrap: anywhere; }

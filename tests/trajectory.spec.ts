@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildAnalytics } from '../src/shared/analytics.ts'
-import { buildQuotaTrajectories } from '../src/shared/trajectory.ts'
+import { buildQuotaTrajectories, trajectoryPercentAt } from '../src/shared/trajectory.ts'
 import type { AccountView, AnalyticsRange, QuotaSnapshot, UsageRecord } from '../src/shared/types.ts'
 
 const DAY = 86_400_000
@@ -59,6 +59,21 @@ function report(records: UsageRecord[], range: AnalyticsRange, now: number) {
 }
 
 describe('buildQuotaTrajectories', () => {
+  it('interpolates drawn trajectory lines for hover tooltips', () => {
+    const points = [
+      { at: 0, percent: 10 },
+      { at: 100, percent: 30 },
+      { at: 200, percent: 30 },
+    ]
+    expect(trajectoryPercentAt(points, -1)).toBeNull()
+    expect(trajectoryPercentAt(points, 0)).toBeCloseTo(10, 6)
+    expect(trajectoryPercentAt(points, 50)).toBeCloseTo(20, 6)
+    expect(trajectoryPercentAt(points, 150)).toBeCloseTo(30, 6)
+    expect(trajectoryPercentAt(points, 200)).toBeCloseTo(30, 6)
+    expect(trajectoryPercentAt(points, 201)).toBeNull()
+    expect(trajectoryPercentAt([{ at: 5, percent: 40 }], 5)).toBeCloseTo(40, 6)
+  })
+
   it('anchors hourly history to the live period quota and projects to renewal', () => {
     const now = local(2026, 12, 10, 12)
     const cycleStart = local(2026, 12, 8)
