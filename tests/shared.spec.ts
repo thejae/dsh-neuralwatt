@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   normalizeCachedQuota, normalizeQuota, parseModelCatalog, reconcileModelVisibility, summarizeQuota, estimateCostUsd, quotaMetrics,
 } from '../src/shared/quota.ts'
-import { buildAnalytics, decodeTokensPerSecond, median, rangeStart, tokensPerSecond } from '../src/shared/analytics.ts'
+import { buildAnalytics, decodeTokensPerSecond, defaultDashboardRange, median, rangeStart, tokensPerSecond } from '../src/shared/analytics.ts'
 import { validateSettingsPatch, resolveConfig, assertBaseURL, assertProxyURL, applyModelVisibility, SettingsError } from '../src/shared/settings.ts'
 import { formatKwh, formatPercent, formatReset, formatTokPerSec, formatTokPerSecNumber, formatTokens, formatUsd } from '../src/shared/format.ts'
 import { makeConfig, sampleModel, sampleQuota } from './support/fixtures.ts'
@@ -175,12 +175,17 @@ describe('analytics', () => {
     expect(report.byModel.find(m => m.model === 'deepseek-v4.1-flash')!.name).toBe('DeepSeek V4.1 Flash')
     expect(report.byModel.find(m => m.model === 'glm-5.3')!.name).toBe('glm-5.3')
     expect(report.byAccount.map(a => a.accountId).sort()).toEqual(['a', 'b'])
+    // History bounds include records outside the requested range.
+    expect(report.oldestRecordAt).toBe(records[3]!.at)
+    expect(report.newestRecordAt).toBe(records[0]!.at)
   })
 
   it('filters by account and range start', () => {
     const report = buildAnalytics(records, { range: '7d', now, accountId: 'a' })
     expect(report.totals.requests).toBe(2)
     expect(report.totals.costUsd).toBeCloseTo(0.75)
+    expect(report.oldestRecordAt).toBe(now - 120_000)
+    expect(report.newestRecordAt).toBe(now - 60_000)
     const today = buildAnalytics(records, { range: 'today', now })
     expect(today.buckets).toHaveLength(1)
     expect(today.totals.requests).toBe(2)
@@ -188,6 +193,16 @@ describe('analytics', () => {
     const ninety = buildAnalytics(records, { range: '90d', now })
     expect(ninety.buckets).toHaveLength(90)
     expect(ninety.totals.requests).toBe(4)
+  })
+
+  it('defaults the Usage dashboard to 7 days until history is older than 10 days', () => {
+    const tenDays = 10 * 86_400_000
+    expect(defaultDashboardRange(null, now)).toBe('7d')
+    expect(defaultDashboardRange({ oldestRecordAt: null }, now)).toBe('7d')
+    expect(defaultDashboardRange({ oldestRecordAt: now - tenDays }, now)).toBe('7d')
+    expect(defaultDashboardRange({ oldestRecordAt: now - tenDays - 1 }, now)).toBe('30d')
+    const history = buildAnalytics(records, { range: '7d', now })
+    expect(defaultDashboardRange(history, now)).toBe('30d')
   })
 
   it('computes output tok/s peak, median and low per day and overall, ignoring untimed requests', () => {
@@ -427,6 +442,7 @@ describe('formatters', () => {
     expect(formatTokPerSecNumber(476.19)).toBe('476')
     expect(formatTokPerSecNumber(1234)).toBe('1.2K')
     expect(formatTokPerSecNumber(12345)).toBe('12K')
+    expect(formatTokPerSecNumber(12_345_678)).toBe('12M')
     expect(formatTokPerSecNumber(null)).toBe('—')
     expect(formatTokPerSec(12.34)).toBe('12.3 tok/s')
     expect(formatTokPerSec(null)).toBe('—')

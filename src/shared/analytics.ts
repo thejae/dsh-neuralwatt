@@ -11,6 +11,21 @@ import type {
 import { localDayKey, shortDayLabel } from './format.ts'
 
 export const RANGE_DAYS: Record<AnalyticsRange, number> = { today: 1, '7d': 7, '30d': 30, '90d': 90 }
+/** Recorded history older than this many days widens the dashboard default to 30 days. */
+export const USAGE_DASHBOARD_WIDE_AFTER_DAYS = 10
+const DAY_MS = 86_400_000
+
+/**
+ * The Usage dashboard opens on 7 days and widens to 30 days once its recorded
+ * history reaches back more than ten days.
+ */
+export function defaultDashboardRange(
+  report: Pick<AnalyticsReport, 'oldestRecordAt'> | null | undefined,
+  now = Date.now(),
+): AnalyticsRange {
+  const oldest = report?.oldestRecordAt
+  return oldest != null && now - oldest > USAGE_DASHBOARD_WIDE_AFTER_DAYS * DAY_MS ? '30d' : '7d'
+}
 
 /**
  * Shortest decode window treated as a streaming measurement. Providers and
@@ -122,6 +137,8 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
   const allSpeeds: number[] = []
   const decodeSpeeds: number[] = []
   const recent: UsageRecord[] = []
+  let oldestRecordAt: number | null = null
+  let newestRecordAt: number | null = null
   let requests = 0
   let inputTokens = 0
   let outputTokens = 0
@@ -130,8 +147,12 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
   let energyKwh = 0
 
   for (const r of records) {
-    if (r.at < from || r.at > to) continue
     if (options.accountId && r.accountId !== options.accountId) continue
+    if (Number.isFinite(r.at)) {
+      if (oldestRecordAt === null || r.at < oldestRecordAt) oldestRecordAt = r.at
+      if (newestRecordAt === null || r.at > newestRecordAt) newestRecordAt = r.at
+    }
+    if (r.at < from || r.at > to) continue
     recent.push(r)
     const uncached = Math.max(0, r.inputTokens)
     const output = Math.max(0, r.outputTokens)
@@ -260,6 +281,6 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
   const dailyByAccount = [...dailyAccountMap.values()].sort((a, b) => a.accountId.localeCompare(b.accountId) || a.date.localeCompare(b.date))
   recent.sort((a, b) => b.at - a.at)
   return {
-    range, locale, from, to, totals, buckets, byModel, byAccount, dailyByAccount, recent: recent.slice(0, 10), generatedAt: now,
+    range, locale, from, to, oldestRecordAt, newestRecordAt, totals, buckets, byModel, byAccount, dailyByAccount, recent: recent.slice(0, 10), generatedAt: now,
   }
 }

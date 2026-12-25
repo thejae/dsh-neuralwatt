@@ -150,6 +150,14 @@ successful refresh.
   `TRANSPORT`, `MALFORMED_RESPONSE`) with the configured retry count and max
   backoff. **Always** retries every failure. The retry is executed by DSH's
   retry service when it is mounted in the profile.
+- A provider `Retry-After` header on a retryable failure is always honored,
+  even when it exceeds the configured max retry delay. In Normal mode DSH waits the full server delay
+  (the retry policy ceiling is the timer maximum) while local exponential
+  backoff still stays within the configured max. When the requested delay
+  exceeds the policy ceiling (as can happen in Always mode), the plugin reports
+  the ceiling so DSH still schedules the retry, then holds the next request to
+  that gateway until the server's full deadline has passed. Waits are cancelled
+  if the turn is aborted.
 - **HTTP (SSE)** is the Neuralwatt transport and is used for every request.
 - **WebSocket** is implemented but its **Transport** selector is hidden for now
   until Neuralwatt makes it available. Neuralwatt Cloud currently documents

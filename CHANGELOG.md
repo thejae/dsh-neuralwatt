@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-25
+
+### Changed
+
+- The Usage dashboard still opens on the 7-day range by default, but now
+  switches to 30 days automatically when recorded usage history reaches back
+  more than 10 days; an explicit range selection is kept.
+- The Usage dashboard's throughput bars now keep peak, median and low values
+  readable: labels lift above short 30-day bars instead of shrinking or
+  disappearing, and rates of 10M+ tok/s are rounded to whole millions.
+- On narrow Usage dashboard layouts, KPIs keep two columns (the odd last card
+  spans the row) and long range selectors wrap instead of overflowing.
+
+### Fixed
+
+- Transient Neuralwatt failures that carry a server `Retry-After` longer than
+  the configured max retry delay (for example a Cloudflare HTTP 520 with
+  `Retry-After: 60`) are now retried, and the retry waits for the full
+  server-requested delay instead of being skipped.
+
 ## [0.6.0] - 2026-12-24
 
 ### Added

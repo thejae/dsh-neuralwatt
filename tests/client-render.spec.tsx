@@ -638,6 +638,34 @@ describe('client components render server-side without crashing', () => {
     expect(rateBands(speedChart)[0]!.width).not.toBe(barWidths(page)[0])
   })
 
+  it('keeps peak, median and low labels on every populated 30-day throughput bar', () => {
+    const now = Date.now()
+    const records: UsageRecord[] = Array.from({ length: 30 }, (_, day) => ({
+      at: now - day * 86_400_000,
+      accountId: 'acc1', accountName: 'Main Account', model: 'deepseek-v4.1-flash',
+      inputTokens: 0, outputTokens: 100, cachedTokens: 0, costUsd: 0, energyKwh: 0,
+      // One tall day sets the scale; the other 29 bars are too short to hold
+      // three rows, but must still print their values.
+      durationMs: day === 0 ? 100 : 10_000,
+    }))
+    const analytics = buildAnalytics(records, { range: '30d', now })
+    const state = { ...makeState(), analytics }
+    const page = renderToStaticMarkup(
+      <PluginPage client={fakeClient(state)} t={t} initialRange="30d" initialReport={analytics} initialMetric="speed" />,
+    )
+    const labelAt = page.indexOf('aria-label="dailyActivity —')
+    const start = page.lastIndexOf('<svg', labelAt)
+    const chart = page.slice(start, page.indexOf('</svg>', labelAt) + '</svg>'.length)
+    const bands = [...chart.matchAll(/<rect class="nw-chart__rate-band" data-band="(peak|median|low)"/g)]
+    const labels = [...chart.matchAll(/<text class="nw-chart__rate-label[^"]*" data-band="(peak|median|low)" x="[^"]+" y="([^"]+)"[^>]*>([^<]+)<\/text>/g)]
+      .map(match => ({ band: match[1]!, y: Number(match[2]!), text: match[3]! }))
+    expect(bands).toHaveLength(90)
+    expect(labels).toHaveLength(90)
+    expect(labels.every(label => label.y >= 14 && label.y <= 152)).toBe(true)
+    expect(labels.slice(0, 3).map(label => `${label.band}:${label.text}`)).toEqual(['peak:10', 'median:10', 'low:10'])
+    expect(labels.slice(-3).map(label => `${label.band}:${label.text}`)).toEqual(['peak:1.0K', 'median:1.0K', 'low:1.0K'])
+  })
+
   it('sorts recent requests by every column, keeping missing values last', () => {
     const base = { accountId: 'acc1', inputTokens: 0, outputTokens: 0, cachedTokens: 0 }
     const records: UsageRecord[] = [
@@ -689,6 +717,23 @@ describe('client components render server-side without crashing', () => {
     const rangeGroup = page.match(/<div class="nw-seg" role="group" aria-label="pageTitle">.*?<\/div>/)?.[0] ?? ''
     expect(rangeGroup).toContain('aria-pressed="true">range7</button>')
     expect(rangeGroup).not.toContain('aria-pressed="true">range30</button>')
+  })
+
+  it('switches the Usage dashboard default to 30 days once history is older than 10 days', () => {
+    const now = Date.now()
+    const state = makeState()
+    state.analytics = buildAnalytics([
+      { at: now - 11 * 86_400_000, accountId: 'acc1', accountName: 'Main Account', model: 'deepseek-v4.1-flash', inputTokens: 10, outputTokens: 5, cachedTokens: 0 },
+      { at: now - 60_000, accountId: 'acc1', accountName: 'Main Account', model: 'deepseek-v4.1-flash', inputTokens: 10, outputTokens: 5, cachedTokens: 0 },
+    ], { range: '30d', now })
+    const page = renderToStaticMarkup(<PluginPage client={fakeClient(state)} t={t} />)
+    const rangeGroup = page.match(/<div class="nw-seg" role="group" aria-label="pageTitle">.*?<\/div>/)?.[0] ?? ''
+    expect(rangeGroup).toContain('aria-pressed="true">range30</button>')
+    expect(rangeGroup).not.toContain('aria-pressed="true">range7</button>')
+
+    const explicit = renderToStaticMarkup(<PluginPage client={fakeClient(state)} t={t} initialRange="7d" initialReport={state.analytics} />)
+    const explicitGroup = explicit.match(/<div class="nw-seg" role="group" aria-label="pageTitle">.*?<\/div>/)?.[0] ?? ''
+    expect(explicitGroup).toContain('aria-pressed="true">range7</button>')
   })
 
   it('stacks Live Accounts and Usage by Model at full page width', () => {

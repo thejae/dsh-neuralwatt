@@ -31,7 +31,8 @@ while you chat.
   saved.
 - **Usage dashboard page** — open it from the sidebar panel list or the
   quota-metrics group in the sidebar card or composer popover. Filter by account
-  and range (the page opens on the 7-day range by default), switch the daily
+  and range (the page opens on the 7-day range by default and widens to 30 days
+  when recorded history reaches back more than 10 days), switch the daily
   chart between tokens, cost, energy, requests and two throughput views
   (end-to-end tok/s and decode TPS), follow each account's quota trajectory
   and same-pace forecast against the 100% limit, and review the

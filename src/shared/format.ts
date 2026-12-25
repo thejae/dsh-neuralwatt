@@ -48,7 +48,7 @@ export function formatPercent(value: number | null | undefined): string {
 export function formatTokPerSecNumber(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '—'
   const rate = Math.max(0, value)
-  if (rate >= 1_000_000) return (rate / 1_000_000).toFixed(1) + 'M'
+  if (rate >= 1_000_000) return (rate / 1_000_000).toFixed(rate >= 10_000_000 ? 0 : 1) + 'M'
   if (rate >= 1000) return (rate / 1000).toFixed(rate >= 10_000 ? 0 : 1) + 'K'
   if (rate >= 100) return Math.round(rate).toLocaleString('en-US')
   return (Math.round(rate * 10) / 10).toLocaleString('en-US', { maximumFractionDigits: 1 })

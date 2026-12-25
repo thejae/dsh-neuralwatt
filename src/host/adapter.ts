@@ -17,15 +17,36 @@ import { EnergyReconciler } from './energy-reconcile.ts'
 
 const RETRYABLE_CODES = ['EMPTY_RESPONSE', 'INVALID_TOOL_ARGUMENTS', 'RATE_LIMIT', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'MALFORMED_RESPONSE'] as const
 const WS_PROBE_BACKOFF_MS = 5 * 60_000
+// Node timers clamp delays above this value to 1ms, so longer waits are chunked.
+const MAX_TIMER_DELAY_MS = 2_147_483_647
 
 export function buildRetryPolicy(config: Pick<NeuralwattConfig, 'retryMode' | 'maxRetries' | 'maxRetryDelayMs'>): RetryPolicyConfig {
-  const backoff = {
-    initialDelayMs: Math.min(500, config.maxRetryDelayMs),
-    maxDelayMs: config.maxRetryDelayMs,
-    jitterRatio: 0.1,
+  const jitterRatio = 0.1
+  if (config.retryMode === 'always') {
+    return {
+      mode: 'always',
+      backoff: {
+        initialDelayMs: Math.min(500, config.maxRetryDelayMs),
+        maxDelayMs: config.maxRetryDelayMs,
+        jitterRatio,
+      },
+    }
   }
-  if (config.retryMode === 'always') return { mode: 'always', backoff }
-  return { mode: 'normal', maxRetries: config.maxRetries, retryableCodes: [...RETRYABLE_CODES], backoff }
+  // DSH skips the retry when a provider Retry-After exceeds the policy's
+  // maxDelayMs. Raise the policy ceiling to the timer maximum so every server
+  // delay is accepted directly, and scale the initial delay so the local
+  // exponential backoff still never passes the configured max retry delay.
+  const growth = 2 ** Math.max(0, config.maxRetries - 1) * (1 + jitterRatio)
+  return {
+    mode: 'normal',
+    maxRetries: config.maxRetries,
+    retryableCodes: [...RETRYABLE_CODES],
+    backoff: {
+      initialDelayMs: Math.min(500, config.maxRetryDelayMs, config.maxRetryDelayMs / growth),
+      maxDelayMs: MAX_TIMER_DELAY_MS,
+      jitterRatio,
+    },
+  }
 }
 
 export interface NeuralwattAdapterOptions {
@@ -74,6 +95,7 @@ interface Telemetry {
 export class NeuralwattAdapter extends LlmAdapter {
   private readonly now: () => number
   private readonly wsUnsupportedUntil = new Map<string, number>()
+  private readonly providerRetryNotBefore = new Map<string, number>()
   private readonly energyReconciler: EnergyReconciler
 
   constructor(private readonly options: NeuralwattAdapterOptions) {
@@ -177,6 +199,7 @@ export class NeuralwattAdapter extends LlmAdapter {
     if (config.accounts.filter(a => a.enabled).length === 0) {
       throw new LlmError('Neuralwatt has no enabled account. Add an API key in Settings → Neuralwatt.', 'MISSING_CREDENTIAL')
     }
+    await this.waitForProviderRetry(config.baseURL, callerSignal)
     const timeoutController = new AbortController()
     let timedOut = false
     const timer = setTimeout(() => { timedOut = true; timeoutController.abort(new Error('Neuralwatt request timeout')) }, config.requestTimeoutMs)
@@ -249,14 +272,51 @@ export class NeuralwattAdapter extends LlmAdapter {
         } catch (error) {
           if (signal.aborted) throw this.abortError(callerSignal, timedOut)
           lastError = error
-          if (emitted) throw error
+          if (emitted) throw this.deferLongRetryAfter(error, config)
           if (i < order.length - 1 && isFailoverError(error)) continue
-          throw error
+          throw this.deferLongRetryAfter(error, config)
         }
       }
-      throw lastError instanceof LlmError ? lastError : new LlmError(`Neuralwatt request failed: ${errorMessage(lastError)}`, 'TRANSPORT', { cause: lastError })
+      throw this.deferLongRetryAfter(lastError instanceof LlmError ? lastError : new LlmError(`Neuralwatt request failed: ${errorMessage(lastError)}`, 'TRANSPORT', { cause: lastError }), config)
     } finally {
       clearTimeout(timer)
+    }
+  }
+
+  /**
+   * DSH's retry service does not issue a retry when the provider asks for a
+   * longer wait than the policy's `maxDelayMs` (normal mode skips the retry
+   * outright). This covers the remaining cases beyond the policy ceiling
+   * (Always mode, or delays beyond the timer maximum): report the ceiling so
+   * the retry still happens, remember the provider's full deadline, and let
+   * the next request to that gateway wait out the remainder before it is sent.
+   */
+  private deferLongRetryAfter(error: unknown, config: NeuralwattConfig): unknown {
+    if (!(error instanceof LlmError)) return error
+    const retryAfter = error.failure.providerRetryAfterMs
+    const policyMax = config.retryMode === 'always' ? config.maxRetryDelayMs : MAX_TIMER_DELAY_MS
+    if (retryAfter === undefined || retryAfter <= policyMax) return error
+    const retryable = config.retryMode === 'always'
+      || (config.maxRetries > 0 && (RETRYABLE_CODES as readonly string[]).includes(error.failure.code))
+    if (!retryable) return error
+    const key = retryKey(config.baseURL)
+    const notBefore = Date.now() + retryAfter
+    const current = this.providerRetryNotBefore.get(key)
+    if (current === undefined || notBefore > current) this.providerRetryNotBefore.set(key, notBefore)
+    return LlmError.fromFailure({ ...error.failure, providerRetryAfterMs: policyMax }, { cause: error })
+  }
+
+  private async waitForProviderRetry(baseURL: string, signal?: AbortSignal): Promise<void> {
+    const key = retryKey(baseURL)
+    while (true) {
+      const notBefore = this.providerRetryNotBefore.get(key)
+      if (notBefore === undefined) return
+      const remaining = notBefore - Date.now()
+      if (remaining <= 0) {
+        if (this.providerRetryNotBefore.get(key) === notBefore) this.providerRetryNotBefore.delete(key)
+        return
+      }
+      await sleep(Math.min(remaining, MAX_TIMER_DELAY_MS), signal)
     }
   }
 
@@ -588,6 +648,30 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): P
   } finally {
     if (timer !== undefined) clearTimeout(timer)
   }
+}
+
+function retryKey(baseURL: string): string {
+  return baseURL.replace(/\/+$/, '')
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(new LlmError('Neuralwatt request aborted', 'ABORTED'))
+    }
+    if (signal?.aborted) {
+      onAbort()
+      return
+    }
+    timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    timer.unref?.()
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
 }
 
 function retryAfterMs(value: string | null): number | undefined {

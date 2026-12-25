@@ -460,6 +460,81 @@ describe('NeuralwattAdapter', () => {
     await expect(collect(context.adapter)).rejects.toMatchObject({ code: 'CONTEXT_WINDOW_EXCEEDED' })
   })
 
+  it('honors a Retry-After longer than the configured max on the next attempt', async () => {
+    vi.useFakeTimers()
+    const html = '<!DOCTYPE html><html><head><title>neuralwatt.com | 520: Web server is returning an unknown error</title></head></html>'
+    let calls = 0
+    const { adapter } = harness(
+      () => {
+        calls += 1
+        return calls === 1
+          ? new Response(html, { status: 520, headers: { 'retry-after': '60' } })
+          : sseResponse(successEvents)
+      },
+      { retryMode: 'normal', maxRetries: 5, maxRetryDelayMs: 30000 },
+    )
+    const policy = adapter.providerRetryPolicy('neuralwatt')
+    expect(policy).toMatchObject({ mode: 'normal', maxDelayMs: 2_147_483_647 })
+    expect(policy?.mode === 'normal' ? policy.retryableCodes : []).toContain('SERVER')
+    await expect(collect(adapter)).rejects.toMatchObject({
+      code: 'SERVER', failure: { status: 520, providerRetryAfterMs: 60000 },
+    })
+    // DSH waits the full server-requested delay itself.
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect((await collect(adapter)).at(-1)).toEqual({ type: 'finish', reason: { kind: 'stop' } })
+    expect(calls).toBe(2)
+    const withinLimit = harness(() => new Response('{"error":{"message":"rate limited"}}', { status: 429, headers: { 'retry-after': '2' } }))
+    await expect(collect(withinLimit.adapter)).rejects.toMatchObject({
+      code: 'RATE_LIMIT', failure: { status: 429, providerRetryAfterMs: 2000 },
+    })
+  })
+
+  it('defers the remainder of a Retry-After beyond the always-mode policy ceiling', async () => {
+    vi.useFakeTimers()
+    const html = '<!DOCTYPE html><html><head><title>520</title></head></html>'
+    let calls = 0
+    const { adapter } = harness(
+      () => {
+        calls += 1
+        return calls === 1
+          ? new Response(html, { status: 520, headers: { 'retry-after': '60' } })
+          : sseResponse(successEvents)
+      },
+      { retryMode: 'always', maxRetryDelayMs: 30000 },
+    )
+    await expect(collect(adapter)).rejects.toMatchObject({
+      code: 'SERVER', failure: { status: 520, providerRetryAfterMs: 30000 },
+    })
+    // DSH schedules the retry after the reported ceiling (30s).
+    await vi.advanceTimersByTimeAsync(30_000)
+    const retry = collect(adapter)
+    await vi.advanceTimersByTimeAsync(29_999)
+    expect(calls).toBe(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect((await retry).at(-1)).toEqual({ type: 'finish', reason: { kind: 'stop' } })
+    expect(calls).toBe(2)
+  })
+
+  it('cancels a deferred Retry-After wait when the caller aborts', async () => {
+    vi.useFakeTimers()
+    const html = '<!DOCTYPE html><html><head><title>520</title></head></html>'
+    let calls = 0
+    const { adapter } = harness(
+      () => {
+        calls += 1
+        return new Response(html, { status: 520, headers: { 'retry-after': '60' } })
+      },
+      { retryMode: 'always', maxRetryDelayMs: 30000 },
+    )
+    await expect(collect(adapter)).rejects.toMatchObject({ code: 'SERVER' })
+    const controller = new AbortController()
+    const retry = collect(adapter, { signal: controller.signal })
+    await vi.advanceTimersByTimeAsync(5_000)
+    controller.abort()
+    await expect(retry).rejects.toMatchObject({ code: 'ABORTED' })
+    expect(calls).toBe(1)
+  })
+
   it('throws EMPTY_RESPONSE when the stream finishes without content', async () => {
     const { adapter } = harness(() => sseResponse([{ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }]))
     await expect(collect(adapter)).rejects.toMatchObject({ code: 'EMPTY_RESPONSE' })
@@ -484,12 +559,15 @@ describe('NeuralwattAdapter', () => {
   })
 
   it('builds normal and always retry policies from settings', () => {
-    expect(buildRetryPolicy({ retryMode: 'normal', maxRetries: 3, maxRetryDelayMs: 30000 })).toMatchObject({ mode: 'normal', maxRetries: 3, backoff: { maxDelayMs: 30000 } })
+    expect(buildRetryPolicy({ retryMode: 'normal', maxRetries: 3, maxRetryDelayMs: 30000 })).toMatchObject({ mode: 'normal', maxRetries: 3, backoff: { initialDelayMs: 500, maxDelayMs: 2_147_483_647 } })
+    const capped = buildRetryPolicy({ retryMode: 'normal', maxRetries: 10, maxRetryDelayMs: 30000 })
+    const worstLocal = (capped.backoff?.initialDelayMs ?? 0) * 2 ** 9 * (1 + (capped.backoff?.jitterRatio ?? 0))
+    expect(worstLocal).toBeLessThanOrEqual(30000 * (1 + 1e-9))
     const always = buildRetryPolicy({ retryMode: 'always', maxRetries: 3, maxRetryDelayMs: 200 })
     expect(always.mode).toBe('always')
     expect(always.backoff).toMatchObject({ initialDelayMs: 200, maxDelayMs: 200 })
     const { adapter } = harness(() => sseResponse([]), { retryMode: 'normal', maxRetries: 7, maxRetryDelayMs: 12345 })
     const policy = adapter.providerRetryPolicy('neuralwatt')
-    expect(policy).toMatchObject({ mode: 'normal', maxRetries: 7, maxDelayMs: 12345 })
+    expect(policy).toMatchObject({ mode: 'normal', maxRetries: 7, maxDelayMs: 2_147_483_647 })
   })
 })

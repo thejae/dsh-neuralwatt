@@ -227,7 +227,7 @@ export const PLUGIN_CSS = `
 .nw-tab { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: var(--nw-fg2); font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: background 120ms ease, color 120ms ease; }
 .nw-tab:hover { color: var(--nw-fg); }
 .nw-tab[aria-selected="true"] { background: var(--nw-surface); color: var(--nw-fg); box-shadow: 0 1px 2px rgba(8, 26, 23, 0.12), 0 0 0 1px var(--nw-border); }
-.nw-seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--nw-surface-2); border: 1px solid var(--nw-border); gap: 2px; }
+.nw-seg { display: inline-flex; max-width: 100%; padding: 2px; border-radius: 8px; background: var(--nw-surface-2); border: 1px solid var(--nw-border); gap: 2px; }
 .nw-seg__item { height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--nw-fg2); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .nw-seg__item[aria-pressed="true"], .nw-seg__item[aria-selected="true"] { background: var(--nw-surface); color: var(--nw-fg); box-shadow: 0 1px 2px rgba(8, 26, 23, 0.12); }
 .nw-seg__item:hover:not([aria-pressed="true"]) { color: var(--nw-fg); }
@@ -546,9 +546,14 @@ export const PLUGIN_CSS = `
   .nw-trend-note { gap: 4px; font-size: 10.5px; }
 }
 
-/* With two columns, seven cards would leave a full-width orphan; stack instead. */
+/* Narrow pages keep two columns; the odd last card spans both so it isn't an orphan. */
 @container nw-page (inline-size < 440px) {
-  .nw-kpis { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .nw-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nw-kpi { padding: 11px 12px; }
+  .nw-kpi__value { font-size: 18px; }
+  .nw-kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .nw-seg { flex-wrap: wrap; }
+  .nw-seg__item { flex: 1 1 auto; padding: 0 8px; }
 }
 
 @media (max-width: 760px) {

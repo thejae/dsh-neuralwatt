@@ -403,6 +403,13 @@ export interface AnalyticsReport {
   locale: string
   from: number
   to: number
+  /**
+   * Oldest and newest recorded request timestamps across history for this
+   * account filter, independent of the requested range; null when no requests
+   * exist.
+   */
+  oldestRecordAt: number | null
+  newestRecordAt: number | null
   totals: AnalyticsTotals
   buckets: AnalyticsBucket[]
   byModel: ModelBreakdownRow[]

@@ -3,7 +3,7 @@ import {
   ANALYTICS_RANGES, type AccountView, type AnalyticsBucket, type AnalyticsRange, type AnalyticsReport,
   type UsageRecord,
 } from '../shared/types.ts'
-import { decodeTokensPerSecond, recordTotalTokens, tokensPerSecond } from '../shared/analytics.ts'
+import { decodeTokensPerSecond, defaultDashboardRange, recordTotalTokens, tokensPerSecond } from '../shared/analytics.ts'
 import {
   clampPercent, cx, formatClock, formatDuration, formatKwh, formatPercent, formatTokPerSec, formatTokPerSecNumber, formatTokens, formatUsd, shortDayLabel,
 } from '../shared/format.ts'
@@ -90,7 +90,11 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
   const snapshot = useClient(client)
   const scheme = useScheme(client)
   const now = useNow(60_000)
-  const [range, setRange] = useState<AnalyticsRange>(initialRange ?? '7d')
+  const historyReport = initialReport ?? snapshot.state?.analytics ?? null
+  const [range, setRange] = useState<AnalyticsRange>(() => initialRange ?? defaultDashboardRange(historyReport, now))
+  // A caller-provided range, an available history report, or a manual choice
+  // settles the default; later state updates must not override it.
+  const rangeSettled = useRef(initialRange !== undefined || historyReport !== null)
   const [metric, setMetric] = useState<Metric>(initialMetric ?? 'tokens')
   const [account, setAccount] = useState<string>('all')
   const [report, setReport] = useState<AnalyticsReport | null>(initialReport ?? null)
@@ -101,6 +105,15 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
   const state = snapshot.state
 
   const effectiveAccount = account !== 'all' && state?.accounts.some(item => item.id === account) ? account : 'all'
+
+  useEffect(() => {
+    if (rangeSettled.current) return
+    const report = initialReport ?? snapshot.state?.analytics
+    if (!report) return
+    rangeSettled.current = true
+    const next = initialRange ?? defaultDashboardRange(report, now)
+    if (next !== range) setRange(next)
+  }, [initialRange, initialReport, snapshot.state?.analytics, now, range])
 
   useEffect(() => {
     let cancelled = false
@@ -117,6 +130,10 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
   }, [client, range, effectiveAccount, reloadKey, snapshot.state?.updatedAt])
 
   const reload = () => { setReloadKey(value => value + 1); void client.refresh() }
+  const chooseRange = (next: AnalyticsRange) => {
+    rangeSettled.current = true
+    setRange(next)
+  }
   const current = report && report.range === range ? report : null
   const totals = current?.totals
   const accounts = state?.accounts ?? []
@@ -161,7 +178,7 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
                 {accounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
               <Segmented<AnalyticsRange>
-                ariaLabel={t('pageTitle')} value={range} onChange={setRange}
+                ariaLabel={t('pageTitle')} value={range} onChange={chooseRange}
                 options={ANALYTICS_RANGES.map(id => ({ value: id, label: t(RANGE_LABEL[id]) }))}
               />
               <button type="button" className="nw-btn nw-btn--sm" onClick={reload} disabled={loading}
@@ -475,7 +492,8 @@ function peakOf(buckets: readonly AnalyticsBucket[], metric: Metric): number {
  * band from median to peak. The top of the bar and the y-axis therefore stay
  * in tok/s, while the three bands mark where the day's statistics fall. When
  * the bars are wide enough (today, 7d and 30d), the three numeric values are
- * printed inside each bar, top-aligned to their bands; 90d keeps the tooltip.
+ * printed inside each bar, top-aligned to their bands, lifting the stack
+ * above the bar when it is too short; 90d keeps the tooltip.
  */
 const PLOT = { left: 52, right: 632, top: 14, bottom: 152 }
 
@@ -499,15 +517,18 @@ function layoutRateLabels(
   const rowHeight = fontSize * 1.45
   const rowStep = rowHeight + 0.8
   const pad = 2.2
-  const peakY = peakTop + pad
-  const minLowY = peakY + rowStep * 2
-  const maxLowY = barBottom - pad - rowHeight
-  // Three rows don't fit in every bar; skip them rather than spilling onto the axis.
-  if (maxLowY < minLowY) return []
+  let peakY = peakTop + pad
+  let medianY = Math.max(medianTop + pad, peakY + rowStep)
+  let lowY = Math.max(lowTop + pad, medianY + rowStep)
   // Keep each number top-aligned to its band (peak at the bar top), but stack
-  // colliding rows (equal values, thin low/median bands) without overlap.
-  const lowY = Math.min(Math.max(lowTop + pad, minLowY), maxLowY)
-  const medianY = Math.min(Math.max(medianTop + pad, peakY + rowStep), lowY - rowStep)
+  // colliding rows (equal values, thin low/median bands) without overlap. A
+  // short 30-day bar cannot hold three rows, so lift the whole stack above it.
+  const overflow = lowY - (barBottom - pad - rowHeight)
+  if (overflow > 0) {
+    peakY -= overflow
+    medianY -= overflow
+    lowY -= overflow
+  }
   const rows: Array<Pick<RateLabel, 'band' | 'text' | 'y'>> = [
     { band: 'peak', text: formatTokPerSecNumber(sample.peak), y: peakY },
     { band: 'median', text: formatTokPerSecNumber(sample.median), y: medianY },
@@ -765,7 +786,7 @@ function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric:
       rateLabelChars = Math.max(rateLabelChars, formatTokPerSecNumber(value).length)
     }
   }
-  // Keep four-character K values inside a 30-day bar; 90-day bars are too
+  // Keep four-character values inside a 30-day bar; 90-day bars are too
   // narrow for three legible rows, so they rely on the tooltip.
   const rateFontSize = Math.min(10, (barWidth - 2.2) / (rateLabelChars * 0.62))
   const showRateLabels = rateMetric && barWidth >= 17 && rateFontSize >= 6
@@ -807,8 +828,6 @@ function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric:
             : (value <= 0 ? 0 : Math.max(2, (value / max) * plotHeight))
           const x = PLOT.left + index * slot + (slot - barWidth) / 2
           const y = PLOT.bottom - height
-          // Shorter bars get smaller type so all three rows stay inside.
-          const barFontSize = Math.min(rateFontSize, (height - 6) / 4.35)
           const isLast = index === count - 1
           const xLabel = isLast && count > 1 && index % labelEvery !== 0
           const label = (
@@ -839,8 +858,8 @@ function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric:
                             <rect className="nw-chart__rate-band" data-band="median" x={x} y={medianTop} width={barWidth} height={Math.max(0, lowTop - medianTop + 0.2)} fill="var(--nw-rate-median)" />
                             <rect className="nw-chart__rate-band" data-band="peak" x={x} y={peakTop} width={barWidth} height={Math.max(0, medianTop - peakTop + 0.2)} fill="var(--nw-rate-peak)" />
                           </g>
-                          {showRateLabels && barFontSize >= 6
-                            ? layoutRateLabels({ peak, median, low }, peakTop, medianTop, lowTop, PLOT.bottom, barFontSize).map(row => (
+                          {showRateLabels
+                            ? layoutRateLabels({ peak, median, low }, peakTop, medianTop, lowTop, PLOT.bottom, rateFontSize).map(row => (
                                 <text
                                   key={row.band}
                                   className="nw-chart__rate-label"
@@ -849,7 +868,7 @@ function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric:
                                   y={row.y}
                                   textAnchor="middle"
                                   dominantBaseline="hanging"
-                                  fontSize={barFontSize}
+                                  fontSize={rateFontSize}
                                 >
                                   {row.text}
                                 </text>
