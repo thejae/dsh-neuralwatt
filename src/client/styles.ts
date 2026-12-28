@@ -512,6 +512,7 @@ export const PLUGIN_CSS = `
 .nw-trajectory-legend__name { font-weight: 600; color: var(--nw-fg); overflow-wrap: anywhere; }
 .nw-trajectory-legend__value { font-variant-numeric: tabular-nums; color: var(--nw-fg3); }
 .nw-chart__rate-label { fill: var(--nw-rate-ink); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; pointer-events: none; }
+.nw-chart__rate-label--outside { fill: var(--nw-fg); }
 .nw-table-wrap { overflow-x: auto; scrollbar-width: thin; margin: 0 -4px; }
 .nw-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .nw-table th { text-align: left; font-size: 10.5px; font-weight: 600; color: var(--nw-fg3); letter-spacing: 0.04em; text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid var(--nw-border); white-space: nowrap; }

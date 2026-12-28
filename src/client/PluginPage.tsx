@@ -503,6 +503,7 @@ interface RateLabel {
   band: RateBand
   text: string
   y: number
+  outside: boolean
 }
 
 function layoutRateLabels(
@@ -522,19 +523,23 @@ function layoutRateLabels(
   let lowY = Math.max(lowTop + pad, medianY + rowStep)
   // Keep each number top-aligned to its band (peak at the bar top), but stack
   // colliding rows (equal values, thin low/median bands) without overlap. A
-  // short 30-day bar cannot hold three rows, so lift the whole stack above it.
-  const overflow = lowY - (barBottom - pad - rowHeight)
-  if (overflow > 0) {
-    peakY -= overflow
-    medianY -= overflow
-    lowY -= overflow
+  // short 30-day bar cannot hold three rows, so lift the whole stack above it
+  // instead of letting a row straddle the bar edge.
+  if (lowY + rowHeight > barBottom - pad) {
+    lowY = peakTop - pad - rowHeight
+    medianY = lowY - rowStep
+    peakY = medianY - rowStep
   }
   const rows: Array<Pick<RateLabel, 'band' | 'text' | 'y'>> = [
     { band: 'peak', text: formatTokPerSecNumber(sample.peak), y: peakY },
     { band: 'median', text: formatTokPerSecNumber(sample.median), y: medianY },
     { band: 'low', text: formatTokPerSecNumber(sample.low), y: lowY },
   ]
-  return rows
+  return rows.map(row => ({
+    ...row,
+    // A row lifted above the bar sits on the chart background, not on a band.
+    outside: row.y < peakTop - 0.01 || row.y + rowHeight > barBottom + 0.01,
+  }))
 }
 
 const TRAJECTORY_COLORS = [
@@ -862,7 +867,7 @@ function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric:
                             ? layoutRateLabels({ peak, median, low }, peakTop, medianTop, lowTop, PLOT.bottom, rateFontSize).map(row => (
                                 <text
                                   key={row.band}
-                                  className="nw-chart__rate-label"
+                                  className={`nw-chart__rate-label${row.outside ? ' nw-chart__rate-label--outside' : ''}`}
                                   data-band={row.band}
                                   x={x + barWidth / 2}
                                   y={row.y}

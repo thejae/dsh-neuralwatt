@@ -657,11 +657,15 @@ describe('client components render server-side without crashing', () => {
     const start = page.lastIndexOf('<svg', labelAt)
     const chart = page.slice(start, page.indexOf('</svg>', labelAt) + '</svg>'.length)
     const bands = [...chart.matchAll(/<rect class="nw-chart__rate-band" data-band="(peak|median|low)"/g)]
-    const labels = [...chart.matchAll(/<text class="nw-chart__rate-label[^"]*" data-band="(peak|median|low)" x="[^"]+" y="([^"]+)"[^>]*>([^<]+)<\/text>/g)]
-      .map(match => ({ band: match[1]!, y: Number(match[2]!), text: match[3]! }))
+    const labels = [...chart.matchAll(/<text class="(nw-chart__rate-label[^"]*)" data-band="(peak|median|low)" x="[^"]+" y="([^"]+)"[^>]*>([^<]+)<\/text>/g)]
+      .map(match => ({ className: match[1]!, band: match[2]!, y: Number(match[3]!), text: match[4]! }))
     expect(bands).toHaveLength(90)
     expect(labels).toHaveLength(90)
     expect(labels.every(label => label.y >= 14 && label.y <= 152)).toBe(true)
+    // Short bars lift their label stack onto the chart background; those rows
+    // need the foreground ink rather than the dark in-band ink.
+    expect(labels.slice(0, 3).every(label => label.className.includes('nw-chart__rate-label--outside'))).toBe(true)
+    expect(labels.slice(-3).every(label => label.className === 'nw-chart__rate-label')).toBe(true)
     expect(labels.slice(0, 3).map(label => `${label.band}:${label.text}`)).toEqual(['peak:10', 'median:10', 'low:10'])
     expect(labels.slice(-3).map(label => `${label.band}:${label.text}`)).toEqual(['peak:1.0K', 'median:1.0K', 'low:1.0K'])
   })
@@ -704,6 +708,9 @@ describe('client components render server-side without crashing', () => {
     expect(PLUGIN_CSS).not.toContain('--nw-rate-peak-ink: #ffffff')
     const harnessRule = PLUGIN_CSS.match(/\.nw-root\[data-nw-theme="harness"\] \{([\s\S]*?)\n\}/)?.[1] ?? ''
     expect(harnessRule).toContain('--nw-rate-ink: var(--nw-accent-contrast);')
+    // Labels lifted above a bar sit on the chart background, so they follow
+    // the scheme's foreground instead of the fixed dark band ink.
+    expect(PLUGIN_CSS).toMatch(/\.nw-chart__rate-label--outside\s*\{\s*fill:\s*var\(--nw-fg\)/)
   })
 
   it('draws throughput values at the same weight as the axis labels', () => {
