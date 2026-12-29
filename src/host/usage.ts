@@ -73,7 +73,7 @@ export class UsageLedger {
     this.timer.unref?.()
   }
 
-  report(range: AnalyticsRange, options: { now?: number; locale?: string; accountId?: string; modelNames?: Record<string, string> } = {}): AnalyticsReport {
+  report(range: AnalyticsRange, options: { now?: number; locale?: string; accountId?: string; models?: readonly string[]; modelNames?: Record<string, string> } = {}): AnalyticsReport {
     return buildAnalytics(this.items, { range, ...options })
   }
 

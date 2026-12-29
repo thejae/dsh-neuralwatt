@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.8.0] - 2026-12-29
+
+### Added
+
+- The Usage dashboard gains a **Model** multi-select filter in its toolbar that
+  narrows every panel — daily activity, KPI cards, model breakdown, recent
+  requests and quota trajectory — to the selected models.
+- The Usage dashboard's **Daily activity** chart gains a **Cache hit rate**
+  view that plots each day's cached tokens as a percentage of cached plus
+  uncached input tokens on a fixed 0–100% scale.
+
 ## [0.7.2] - 2026-12-29
 
 ### Fixed

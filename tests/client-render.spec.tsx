@@ -268,6 +268,33 @@ describe('client components render server-side without crashing', () => {
     expect(page).toContain('Main Account')
   })
 
+  it('renders the model filter in the dashboard toolbar and labels the selection', () => {
+    const state = makeState()
+    const client = fakeClient(state)
+    const page = renderToStaticMarkup(
+      <PluginPage client={client} t={t} initialRange="30d" initialReport={state.analytics} />,
+    )
+    expect(page).toContain('aria-label="modelFilter"')
+    expect(page).toContain('nw-model-filter__label">allModels<')
+    // The model filter sits beside the account filter, before the range control.
+    expect(page.indexOf('aria-label="accountFilter"')).toBeLessThan(page.indexOf('aria-label="modelFilter"'))
+    expect(page.indexOf('aria-label="modelFilter"')).toBeLessThan(page.indexOf('class="nw-seg"'))
+
+    const now = Date.now()
+    const analytics = buildAnalytics([
+      { at: now - 60_000, accountId: 'acc1', accountName: 'Main Account', model: 'deepseek-v4.1-flash', inputTokens: 10, outputTokens: 1, cachedTokens: 0, costUsd: 0.1, energyKwh: 0.001 },
+      { at: now - 60_000, accountId: 'acc1', accountName: 'Main Account', model: 'glm-5.3', inputTokens: 20, outputTokens: 2, cachedTokens: 0, costUsd: 0.2, energyKwh: 0.002 },
+    ], { range: '30d', now })
+    const one = renderToStaticMarkup(
+      <PluginPage client={client} t={t} initialRange="30d" initialReport={analytics} initialModels={['deepseek-v4.1-flash']} />,
+    )
+    expect(one).toContain('nw-model-filter__label">deepseek-v4.1-flash<')
+    const two = renderToStaticMarkup(
+      <PluginPage client={client} t={t} initialRange="30d" initialReport={analytics} initialModels={['deepseek-v4.1-flash', 'glm-5.3']} />,
+    )
+    expect(two).toContain('nw-model-filter__label">modelsSelected:{&quot;count&quot;:2}<')
+  })
+
   it('renders the quota trajectory panel with per-account forecast lines', () => {
     const state = makeState()
     const client = fakeClient(state)
@@ -675,6 +702,51 @@ describe('client components render server-side without crashing', () => {
     expect(labels.slice(-3).every(label => label.className === 'nw-chart__rate-label')).toBe(true)
     expect(labels.slice(0, 3).map(label => `${label.band}:${label.text}`)).toEqual(['peak:10', 'median:10', 'low:10'])
     expect(labels.slice(-3).map(label => `${label.band}:${label.text}`)).toEqual(['peak:1.0K', 'median:1.0K', 'low:1.0K'])
+  })
+
+  it('plots daily cache hit rate on a fixed 0-100% scale', () => {
+    const state = makeState()
+    const client = fakeClient(state)
+    const page = renderToStaticMarkup(
+      <PluginPage client={client} t={t} initialRange="30d" initialReport={state.analytics} initialMetric="cache" />,
+    )
+    // The metric switcher offers the cache hit rate view.
+    expect(page).toContain('metricCache')
+    expect(page).toContain('aria-label="dailyActivity — metricCache"')
+    const labelAt = page.indexOf('aria-label="dailyActivity —')
+    const start = page.lastIndexOf('<svg', labelAt)
+    const chart = page.slice(start, page.indexOf('</svg>', labelAt) + '</svg>'.length)
+    // The axis is always 0-100%, not rescaled to the best day.
+    expect(chart).toContain('>0%</text>')
+    expect(chart).toContain('>50%</text>')
+    expect(chart).toContain('>100%</text>')
+    // Fixed fixture: 60% today (60k cached of 100k input) and 33% two days ago
+    // (5k cached of 15k input); all other days have no input tokens.
+    expect(chart).toContain('60%')
+    expect(chart).toContain('33%')
+    const heights = [...chart.matchAll(/<rect x="[^"]+" y="[^"]+" width="[^"]+" height="([^"]+)" rx=/g)]
+      .map(match => Number(match[1]!))
+      .filter(height => height > 0)
+    expect(heights).toHaveLength(2)
+    // 138 px plot height: 60% -> 82.8 px, 33.3% -> 46 px.
+    expect(heights.sort((a, b) => a - b)[0]).toBeCloseTo((5000 / 15000) * 138)
+    expect(heights[1]).toBeCloseTo(0.6 * 138)
+  })
+
+  it('explains an empty cache hit rate view when no input tokens were recorded', () => {
+    const now = Date.now()
+    const records: UsageRecord[] = Array.from({ length: 30 }, (_, day) => ({
+      at: now - day * 86_400_000,
+      accountId: 'acc1', accountName: 'Main Account', model: 'deepseek-v4.1-flash',
+      inputTokens: 0, outputTokens: 0, cachedTokens: 0,
+    }))
+    const analytics = buildAnalytics(records, { range: '30d', now })
+    const state = { ...makeState(), analytics }
+    const page = renderToStaticMarkup(
+      <PluginPage client={fakeClient(state)} t={t} initialRange="30d" initialReport={analytics} initialMetric="cache" />,
+    )
+    expect(page).toContain('noCacheData')
+    expect(page).not.toContain('aria-label="dailyActivity — metricCache"')
   })
 
   it('sorts recent requests by every column, keeping missing values last', () => {

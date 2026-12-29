@@ -281,10 +281,14 @@ export function apply(ctx: Context, raw?: unknown): void {
 
   // ---- State and API -------------------------------------------------------
 
-  const analyticsOf = (range: AnalyticsRange, locale: string, accountId?: string) => {
+  const analyticsOf = (range: AnalyticsRange, locale: string, accountId?: string, models?: readonly string[]) => {
     const names: Record<string, string> = {}
     for (const model of catalog.getSnapshot().models) names[model.id] = model.name
-    return ledger.report(range, { locale, modelNames: names, ...(accountId ? { accountId } : {}) })
+    return ledger.report(range, {
+      locale, modelNames: names,
+      ...(accountId ? { accountId } : {}),
+      ...(models && models.length > 0 ? { models } : {}),
+    })
   }
 
   const buildState = async (range: AnalyticsRange, locale: string): Promise<AppState> => {
@@ -326,7 +330,8 @@ export function apply(ctx: Context, raw?: unknown): void {
       const range = parseRange(query.get('range'))
       const locale = parseLocale(query.get('locale'))
       const account = query.get('account')
-      return analyticsOf(range, locale, account && account !== 'all' ? account : undefined)
+      const models = query.getAll('model').filter(model => model.length > 0)
+      return analyticsOf(range, locale, account && account !== 'all' ? account : undefined, models)
     },
     settings: async (body) => {
       if (!writable()) throw new HttpError('Settings are read-only in this profile', 409, 'READ_ONLY')

@@ -154,4 +154,16 @@ describe('client quota warm-up polling', () => {
     await vi.advanceTimersByTimeAsync(QUOTA_WARMUP_POLL_MS * 5)
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
+
+  it('sends each selected model as its own analytics query parameter', async () => {
+    const fetchMock = vi.fn(async (_url: string) => okResponse({} as unknown as AppState))
+    vi.stubGlobal('fetch', fetchMock)
+    const client = makeClient()
+    await client.fetchAnalytics('7d', 'acc1', ['deepseek-v4.1-flash', 'glm-5.3'])
+    expect(String(fetchMock.mock.calls[0]![0])).toBe(
+      '/api/neuralwatt/analytics?range=7d&locale=en&account=acc1&model=deepseek-v4.1-flash&model=glm-5.3',
+    )
+    await client.fetchAnalytics('7d')
+    expect(String(fetchMock.mock.calls[1]![0])).toBe('/api/neuralwatt/analytics?range=7d&locale=en&account=all')
+  })
 })

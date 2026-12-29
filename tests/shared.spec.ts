@@ -165,6 +165,11 @@ describe('analytics', () => {
     expect(report.buckets).toHaveLength(7)
     expect(report.buckets.at(-1)!.requests).toBe(2)
     expect(report.buckets[4]!.requests).toBe(1)
+    // Per-day cache hit rate follows the same formula as the range total, and
+    // stays null on days without any recorded input tokens.
+    expect(report.buckets.at(-1)!.cacheHitRate).toBeCloseTo((400 / 1900) * 100)
+    expect(report.buckets[4]!.cacheHitRate).toBe(0)
+    expect(report.buckets[0]!.cacheHitRate).toBeNull()
     expect(report.buckets.reduce((n, b) => n + b.requests, 0)).toBe(3)
     expect(report.totals.requests).toBe(3)
     expect(report.totals.totalTokens).toBe(1000 + 200 + 300 + 500 + 50 + 100 + 2000 + 100)
@@ -193,6 +198,38 @@ describe('analytics', () => {
     const ninety = buildAnalytics(records, { range: '90d', now })
     expect(ninety.buckets).toHaveLength(90)
     expect(ninety.totals.requests).toBe(4)
+  })
+
+  it('filters by model while keeping every in-range model as a filter option', () => {
+    const report = buildAnalytics(records, { range: '7d', now, models: ['glm-5.3'], modelNames: { 'deepseek-v4.1-flash': 'DeepSeek V4.1 Flash' } })
+    expect(report.totals.requests).toBe(1)
+    expect(report.totals.costUsd).toBeCloseTo(0.75)
+    expect(report.byModel.map(row => row.model)).toEqual(['glm-5.3'])
+    expect(report.buckets[4]!.requests).toBe(1)
+    expect(report.buckets.at(-1)!.requests).toBe(0)
+    // History bounds follow the model filter across all history, like the account filter.
+    expect(report.oldestRecordAt).toBe(records[3]!.at)
+    expect(report.newestRecordAt).toBe(now - 2 * 86_400_000)
+    expect(report.byAccount.map(row => row.accountId)).toEqual(['b'])
+    // Options ignore the model filter, so unselected models stay selectable.
+    expect(report.modelOptions).toEqual([
+      { model: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' },
+      { model: 'glm-5.3', name: 'glm-5.3' },
+    ])
+    // Account and model filters intersect.
+    const none = buildAnalytics(records, { range: '7d', now, accountId: 'a', models: ['glm-5.3'] })
+    expect(none.totals.requests).toBe(0)
+    expect(none.modelOptions.map(option => option.model)).toEqual(['deepseek-v4.1-flash'])
+    expect(none.oldestRecordAt).toBeNull()
+    expect(none.newestRecordAt).toBeNull()
+  })
+
+  it('matches model filters on the requested model alias when recorded', () => {
+    const alias = { ...records[0]!, model: 'deepseek-v4.1-flash', requestedModel: 'alias/flash' }
+    const report = buildAnalytics([alias, records[2]!], { range: '7d', now, models: ['alias/flash'] })
+    expect(report.totals.requests).toBe(1)
+    expect(report.byModel.map(row => row.model)).toEqual(['alias/flash'])
+    expect(report.modelOptions.map(option => option.model).sort()).toEqual(['alias/flash', 'glm-5.3'])
   })
 
   it('defaults the Usage dashboard to 7 days until history is older than 10 days', () => {

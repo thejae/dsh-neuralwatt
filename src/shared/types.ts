@@ -334,6 +334,11 @@ export interface AnalyticsBucket {
   peakDecodeTokensPerSecond: number | null
   /** Lowest single-request decode output-token rate in this day, or null. */
   lowDecodeTokensPerSecond: number | null
+  /**
+   * Cached tokens as a percentage of cached plus uncached input tokens for
+   * this day (0–100), or null on days with no recorded input tokens.
+   */
+  cacheHitRate: number | null
 }
 
 export interface AnalyticsTotals {
@@ -397,6 +402,13 @@ export interface AccountDailyUsage {
   energyKwh: number
 }
 
+/** One model available in the dashboard's model filter. */
+export interface ModelFilterOption {
+  /** Stable key matched against each record's requested model, else resolved model id. */
+  model: string
+  name: string
+}
+
 export interface AnalyticsReport {
   range: AnalyticsRange
   /** Locale used for the report's day labels. */
@@ -405,14 +417,19 @@ export interface AnalyticsReport {
   to: number
   /**
    * Oldest and newest recorded request timestamps across history for this
-   * account filter, independent of the requested range; null when no requests
-   * exist.
+   * account and model filters, independent of the requested range; null when
+   * no requests exist.
    */
   oldestRecordAt: number | null
   newestRecordAt: number | null
   totals: AnalyticsTotals
   buckets: AnalyticsBucket[]
   byModel: ModelBreakdownRow[]
+  /**
+   * Models seen inside the range for the account filter, independent of the
+   * requested model filter, so every option stays selectable.
+   */
+  modelOptions: ModelFilterOption[]
   byAccount: AccountBreakdownRow[]
   /** Sparse per-account daily usage inside the range, for per-account charts. */
   dailyByAccount: AccountDailyUsage[]

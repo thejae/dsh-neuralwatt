@@ -276,6 +276,17 @@ export const PLUGIN_CSS = `
 .nw-radio { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--nw-border-strong); display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .nw-account-option[aria-pressed="true"] .nw-radio { border-color: var(--nw-accent-strong); }
 .nw-account-option[aria-pressed="true"] .nw-radio::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--nw-accent-strong); }
+.nw-model-filter { max-width: 220px; }
+.nw-model-filter__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nw-model-filter__clear { margin-left: auto; }
+.nw-model-filter__list { display: flex; flex-direction: column; gap: 2px; }
+.nw-model-filter__option { cursor: pointer; }
+.nw-model-filter__option[aria-checked="true"] { background: var(--nw-accent-soft); border-color: color-mix(in srgb, var(--nw-accent) 35%, transparent); }
+.nw-model-filter__check { width: 15px; height: 15px; border-radius: 4px; border: 1.5px solid var(--nw-border-strong); display: inline-flex; align-items: center; justify-content: center; flex: none; color: var(--nw-accent-strong); }
+.nw-model-filter__option[aria-checked="true"] .nw-model-filter__check { border-color: var(--nw-accent-strong); background: var(--nw-surface); }
+.nw-model-filter__text { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; text-align: left; }
+.nw-model-filter__name { font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+.nw-model-filter__id { font-size: 11px; color: var(--nw-fg3); font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; overflow-wrap: anywhere; }
 
 /* Sidebar card */
 /* The host's footer-actions row stretches its children; fill all of it. */

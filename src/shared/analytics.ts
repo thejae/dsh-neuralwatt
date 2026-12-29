@@ -48,6 +48,7 @@ function emptyBucket(date: string, label: string): AnalyticsBucket {
     date, label, requests: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0, totalTokens: 0, costUsd: 0, energyKwh: 0,
     medianTokensPerSecond: null, peakTokensPerSecond: null, lowTokensPerSecond: null,
     medianDecodeTokensPerSecond: null, peakDecodeTokensPerSecond: null, lowDecodeTokensPerSecond: null,
+    cacheHitRate: null,
   }
 }
 
@@ -97,11 +98,18 @@ export function median(values: readonly number[]): number | null {
   return sorted.length % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2
 }
 
+/** Model identity used for breakdowns and filtering: requested model when recorded, else resolved model id. */
+export function recordModelKey(record: Pick<UsageRecord, 'model' | 'requestedModel'>): string {
+  return record.requestedModel || record.model || 'unknown'
+}
+
 export interface BuildAnalyticsOptions {
   range: AnalyticsRange
   now?: number
   locale?: string
   accountId?: string
+  /** Requested model keys to include; empty or omitted includes every model. */
+  models?: readonly string[]
   /** Display names keyed by model id, used for the model breakdown label. */
   modelNames?: Record<string, string>
 }
@@ -137,6 +145,8 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
   const allSpeeds: number[] = []
   const decodeSpeeds: number[] = []
   const recent: UsageRecord[] = []
+  const selectedModels = options.models && options.models.length > 0 ? new Set(options.models) : null
+  const modelOptionMap = new Map<string, string>()
   let oldestRecordAt: number | null = null
   let newestRecordAt: number | null = null
   let requests = 0
@@ -148,11 +158,19 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
 
   for (const r of records) {
     if (options.accountId && r.accountId !== options.accountId) continue
+    const modelKey = recordModelKey(r)
+    const inRange = !(r.at < from || r.at > to)
+    // Filter options always list every model in the range for the account
+    // filter, even while a model filter narrows the report itself.
+    if (inRange && !modelOptionMap.has(modelKey)) {
+      modelOptionMap.set(modelKey, options.modelNames?.[modelKey] ?? modelKey)
+    }
+    if (selectedModels && !selectedModels.has(modelKey)) continue
     if (Number.isFinite(r.at)) {
       if (oldestRecordAt === null || r.at < oldestRecordAt) oldestRecordAt = r.at
       if (newestRecordAt === null || r.at > newestRecordAt) newestRecordAt = r.at
     }
-    if (r.at < from || r.at > to) continue
+    if (!inRange) continue
     recent.push(r)
     const uncached = Math.max(0, r.inputTokens)
     const output = Math.max(0, r.outputTokens)
@@ -204,7 +222,6 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
       bucket.energyKwh += energy
     }
 
-    const modelKey = r.requestedModel || r.model || 'unknown'
     let m = modelMap.get(modelKey)
     if (!m) {
       m = {
@@ -243,6 +260,9 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
   }
 
   for (const bucket of buckets) {
+    if (bucket.inputTokens + bucket.cachedTokens > 0) {
+      bucket.cacheHitRate = (bucket.cachedTokens / (bucket.inputTokens + bucket.cachedTokens)) * 100
+    }
     const rates = speedByDay.get(bucket.date)
     if (rates && rates.length > 0) {
       bucket.medianTokensPerSecond = median(rates)
@@ -278,9 +298,12 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
     }))
     .sort((a, b) => b.costUsd - a.costUsd || b.totalTokens - a.totalTokens)
   const byAccount = [...accountMap.values()].sort((a, b) => b.costUsd - a.costUsd || b.totalTokens - a.totalTokens)
+  const modelOptions = [...modelOptionMap.entries()]
+    .map(([model, name]) => ({ model, name }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true, sensitivity: 'base' }) || a.model.localeCompare(b.model))
   const dailyByAccount = [...dailyAccountMap.values()].sort((a, b) => a.accountId.localeCompare(b.accountId) || a.date.localeCompare(b.date))
   recent.sort((a, b) => b.at - a.at)
   return {
-    range, locale, from, to, oldestRecordAt, newestRecordAt, totals, buckets, byModel, byAccount, dailyByAccount, recent: recent.slice(0, 10), generatedAt: now,
+    range, locale, from, to, oldestRecordAt, newestRecordAt, totals, buckets, byModel, modelOptions, byAccount, dailyByAccount, recent: recent.slice(0, 10), generatedAt: now,
   }
 }

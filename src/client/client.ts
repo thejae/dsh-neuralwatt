@@ -175,9 +175,10 @@ export class NeuralwattClient {
     return this.openPanel('neuralwatt')
   }
 
-  async fetchAnalytics(range: AnalyticsRange, account = 'all'): Promise<AnalyticsReport> {
-    const locale = encodeURIComponent(this.getLocale() || 'en')
-    return api<AnalyticsReport>(`/analytics?range=${range}&locale=${locale}&account=${encodeURIComponent(account)}`)
+  async fetchAnalytics(range: AnalyticsRange, account = 'all', models: readonly string[] = []): Promise<AnalyticsReport> {
+    const params = new URLSearchParams({ range, locale: this.getLocale() || 'en', account })
+    for (const model of models) if (model) params.append('model', model)
+    return api<AnalyticsReport>(`/analytics?${params.toString()}`)
   }
 
   async setRange(range: AnalyticsRange): Promise<void> {

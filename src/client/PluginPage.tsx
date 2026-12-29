@@ -1,19 +1,19 @@
-import { useEffect, useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   ANALYTICS_RANGES, type AccountView, type AnalyticsBucket, type AnalyticsRange, type AnalyticsReport,
-  type UsageRecord,
+  type ModelFilterOption, type ThemeMode, type UsageRecord,
 } from '../shared/types.ts'
-import { decodeTokensPerSecond, defaultDashboardRange, recordTotalTokens, tokensPerSecond } from '../shared/analytics.ts'
+import { decodeTokensPerSecond, defaultDashboardRange, recordModelKey, recordTotalTokens, tokensPerSecond } from '../shared/analytics.ts'
 import {
   clampPercent, cx, formatClock, formatDuration, formatKwh, formatPercent, formatTokPerSec, formatTokPerSecNumber, formatTokens, formatUsd, shortDayLabel,
 } from '../shared/format.ts'
 import {
   buildQuotaTrajectories, trajectoryPercentAt, type QuotaTrajectoryChart, type QuotaTrajectoryResource,
 } from '../shared/trajectory.ts'
-import { errorText, type NeuralwattClient } from './client.ts'
-import { NeuralwattMark, IconRefresh } from './icons.tsx'
+import { errorText, type NeuralwattClient, type Scheme } from './client.ts'
+import { IconCheck, IconChevronDown, IconRefresh, NeuralwattMark } from './icons.tsx'
 import { formatAxisLabel, formatDateTime, formatTime, type TranslateFn } from './helpers.ts'
-import { Alert, LevelBar, Segmented, Spinner, useClient, useNow, useScheme } from './ui.tsx'
+import { Alert, LevelBar, Popover, Segmented, Spinner, useClient, useNow, useScheme } from './ui.tsx'
 
 export interface PluginPageInjected {
   client: NeuralwattClient
@@ -22,9 +22,10 @@ export interface PluginPageInjected {
   initialRange?: AnalyticsRange
   initialMetric?: Metric
   initialReport?: AnalyticsReport
+  initialModels?: string[]
 }
 
-type Metric = 'tokens' | 'cost' | 'energy' | 'requests' | 'speed' | 'decode'
+type Metric = 'tokens' | 'cost' | 'energy' | 'requests' | 'cache' | 'speed' | 'decode'
 
 type RecentSortKey = 'time' | 'model' | 'account' | 'tokens' | 'energy' | 'cost' | 'latency' | 'e2e' | 'decode'
 type SortDir = 'asc' | 'desc'
@@ -59,7 +60,7 @@ export function sortRecentRequests(records: readonly UsageRecord[], sort: Recent
   return [...records].sort((a, b) => {
     switch (sort.key) {
       case 'time': return (a.at - b.at) * (dir === 'asc' ? 1 : -1)
-      case 'model': return compareText(a.requestedModel || a.model, b.requestedModel || b.model) * (dir === 'asc' ? 1 : -1)
+      case 'model': return compareText(recordModelKey(a), recordModelKey(b)) * (dir === 'asc' ? 1 : -1)
       case 'account': return compareText(a.accountName || a.accountId, b.accountName || b.accountId) * (dir === 'asc' ? 1 : -1)
       case 'tokens': return (recordTotalTokens(a) - recordTotalTokens(b)) * (dir === 'asc' ? 1 : -1)
       case 'energy': return compareOptional(a.energyKwh, b.energyKwh, dir)
@@ -83,10 +84,86 @@ const RANGE_LABEL: Record<AnalyticsRange, string> = {
 
 const METRIC_LABEL: Record<Metric, string> = {
   tokens: 'metricTokens', cost: 'metricCost', energy: 'metricEnergy',
-  requests: 'metricRequests', speed: 'metricTokPerSec', decode: 'metricTpsDecode',
+  requests: 'metricRequests', cache: 'metricCache', speed: 'metricTokPerSec', decode: 'metricTpsDecode',
 }
 
-export function PluginPage({ client, t, initialRange, initialMetric, initialReport }: PluginPageInjected) {
+function modelFilterLabel(selected: readonly string[], options: readonly ModelFilterOption[], t: TranslateFn): string {
+  if (selected.length === 0) return t('allModels')
+  if (selected.length === 1) {
+    const key = selected[0]!
+    return options.find(option => option.model === key)?.name ?? key
+  }
+  return t('modelsSelected', { count: selected.length })
+}
+
+function ModelFilter(props: {
+  options: readonly ModelFilterOption[]
+  selected: readonly string[]
+  onChange: (next: string[]) => void
+  t: TranslateFn
+  scheme: Scheme
+  theme: ThemeMode
+  barberShopBars: boolean
+}) {
+  const { options, selected, onChange, t } = props
+  const [open, setOpen] = useState(false)
+  const anchorRef = useRef<HTMLButtonElement | null>(null)
+  const selectedSet = useMemo(() => new Set(selected), [selected])
+  const close = useCallback(() => setOpen(false), [])
+  const label = modelFilterLabel(selected, options, t)
+  const toggle = (model: string) => {
+    onChange(selectedSet.has(model) ? selected.filter(item => item !== model) : [...selected, model])
+  }
+  return (
+    <>
+      <button
+        ref={anchorRef} type="button" className="nw-btn nw-btn--sm nw-model-filter"
+        aria-haspopup="dialog" aria-expanded={open} aria-label={t('modelFilter')} title={t('modelFilter')}
+        onClick={() => setOpen(value => !value)}
+      >
+        <span className="nw-model-filter__label">{label}</span>
+        <IconChevronDown size={13} />
+      </button>
+      {open && anchorRef.current ? (
+        <Popover
+          anchor={anchorRef.current} onClose={close} label={t('modelFilter')}
+          scheme={props.scheme} theme={props.theme} barberShopBars={props.barberShopBars} width={300}
+        >
+          <div className="nw-pop__head">
+            <span className="nw-pop__title">{t('modelFilter')}</span>
+            <button
+              type="button" className="nw-btn nw-btn--sm nw-btn--ghost nw-model-filter__clear"
+              onClick={() => onChange([])} disabled={selected.length === 0}
+            >{t('allModels')}</button>
+          </div>
+          {options.length === 0
+            ? <div className="nw-empty"><span>{t('noRequests')}</span></div>
+            : (
+              <div className="nw-model-filter__list" role="group" aria-label={t('modelFilter')}>
+                {options.map(option => {
+                  const checked = selectedSet.has(option.model)
+                  return (
+                    <button
+                      key={option.model} type="button" className="nw-account-option nw-model-filter__option"
+                      role="checkbox" aria-checked={checked} onClick={() => toggle(option.model)}
+                    >
+                      <span className="nw-model-filter__check" aria-hidden="true">{checked ? <IconCheck size={11} /> : null}</span>
+                      <span className="nw-model-filter__text">
+                        <span className="nw-model-filter__name">{option.name}</span>
+                        {option.name !== option.model ? <span className="nw-model-filter__id">{option.model}</span> : null}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+        </Popover>
+      ) : null}
+    </>
+  )
+}
+
+export function PluginPage({ client, t, initialRange, initialMetric, initialReport, initialModels }: PluginPageInjected) {
   const snapshot = useClient(client)
   const scheme = useScheme(client)
   const now = useNow(60_000)
@@ -97,6 +174,7 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
   const rangeSettled = useRef(initialRange !== undefined || historyReport !== null)
   const [metric, setMetric] = useState<Metric>(initialMetric ?? 'tokens')
   const [account, setAccount] = useState<string>('all')
+  const [models, setModels] = useState<string[]>(() => initialModels ?? [])
   const [report, setReport] = useState<AnalyticsReport | null>(initialReport ?? null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -105,6 +183,7 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
   const state = snapshot.state
 
   const effectiveAccount = account !== 'all' && state?.accounts.some(item => item.id === account) ? account : 'all'
+  const current = report && report.range === range ? report : null
 
   useEffect(() => {
     if (rangeSettled.current) return
@@ -119,7 +198,7 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
     let cancelled = false
     setLoading(true)
     setError(null)
-    client.fetchAnalytics(range, effectiveAccount).then(result => {
+    client.fetchAnalytics(range, effectiveAccount, models).then(result => {
       if (cancelled) return
       setReport(result)
     }, (caught: unknown) => {
@@ -127,17 +206,29 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
       setError(errorText(caught))
     }).finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [client, range, effectiveAccount, reloadKey, snapshot.state?.updatedAt])
+  }, [client, range, effectiveAccount, models, reloadKey, snapshot.state?.updatedAt])
+
+  // Drop selected models that no longer have usage in the current range and
+  // account so the filter never points at options the user cannot see.
+  useEffect(() => {
+    if (!current) return
+    const available = new Set(current.modelOptions.map(option => option.model))
+    setModels(previous => {
+      const next = previous.filter(model => available.has(model))
+      return next.length === previous.length ? previous : next
+    })
+  }, [current])
 
   const reload = () => { setReloadKey(value => value + 1); void client.refresh() }
   const chooseRange = (next: AnalyticsRange) => {
     rangeSettled.current = true
     setRange(next)
   }
-  const current = report && report.range === range ? report : null
   const totals = current?.totals
   const accounts = state?.accounts ?? []
+  const modelOptions = current?.modelOptions ?? report?.modelOptions ?? []
   const hasRequests = current !== null && current.totals.requests > 0
+  const hasCacheData = current !== null && current.buckets.some(bucket => typeof bucket.cacheHitRate === 'number')
   const hasSpeedData = current !== null && current.totals.medianTokensPerSecond !== null
   const hasDecodeData = current !== null && current.totals.medianDecodeTokensPerSecond !== null
   const sortedRecent = useMemo(
@@ -154,9 +245,10 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
   )
   const speedUnavailable = metric === 'speed' && hasRequests && !hasSpeedData
   const decodeUnavailable = metric === 'decode' && hasRequests && !hasDecodeData
-  const rateUnavailable = speedUnavailable || decodeUnavailable
-  const unavailableLabel = speedUnavailable ? t('noSpeedData') : t('noDecodeData')
-  const unavailableHint = decodeUnavailable ? t('decodeTokPerSecHint') : t('tokPerSecHint')
+  const cacheUnavailable = metric === 'cache' && hasRequests && !hasCacheData
+  const metricUnavailable = speedUnavailable || decodeUnavailable || cacheUnavailable
+  const unavailableLabel = speedUnavailable ? t('noSpeedData') : decodeUnavailable ? t('noDecodeData') : t('noCacheData')
+  const unavailableHint = decodeUnavailable ? t('decodeTokPerSecHint') : speedUnavailable ? t('tokPerSecHint') : ''
 
   return (
     <div className="nw-root nw-page" data-nw-scheme={scheme} data-nw-theme={state?.config.theme ?? 'neuralwatt'}
@@ -177,6 +269,10 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
                 <option value="all">{t('allAccounts')}</option>
                 {accounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
+              <ModelFilter
+                options={modelOptions} selected={models} onChange={setModels} t={t}
+                scheme={scheme} theme={state?.config.theme ?? 'neuralwatt'} barberShopBars={state?.config.barberShopBars ?? false}
+              />
               <Segmented<AnalyticsRange>
                 ariaLabel={t('pageTitle')} value={range} onChange={chooseRange}
                 options={ANALYTICS_RANGES.map(id => ({ value: id, label: t(RANGE_LABEL[id]) }))}
@@ -238,7 +334,7 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
                 <div className="nw-panel__meta">
                   {current
                     ? hasRequests
-                      ? rateUnavailable
+                      ? metricUnavailable
                         ? unavailableLabel
                         : `${t('peak', { value: formatMetric(peakOf(current.buckets, metric), metric) })}`
                       : t('noRequests')
@@ -250,17 +346,18 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
                 options={[
                   { value: 'tokens', label: t('metricTokens') }, { value: 'cost', label: t('metricCost') },
                   { value: 'energy', label: t('metricEnergy') }, { value: 'requests', label: t('metricRequests') },
+                  { value: 'cache', label: t('metricCache') },
                   { value: 'speed', label: t('metricTokPerSec') },
                   { value: 'decode', label: t('metricTpsDecode') },
                 ]}
               />
             </div>
-            {current && hasRequests && !rateUnavailable
+            {current && hasRequests && !metricUnavailable
               ? <ActivityChart report={current} metric={metric} t={t} />
               : <div className="nw-empty" style={{ alignItems: 'center', textAlign: 'center', padding: '28px 0' }}>
                   {loading || !current
                     ? <span className="nw-row"><Spinner /> {t('loading')}</span>
-                    : rateUnavailable
+                    : metricUnavailable
                       ? <><span className="nw-empty__title">{unavailableLabel}</span><span>{unavailableHint}</span></>
                       : <><span className="nw-empty__title">{t('noRequests')}</span><span>{t('chartEmpty')}</span></>}
                 </div>}
@@ -451,6 +548,7 @@ function metricValue(bucket: AnalyticsBucket, metric: Metric): number {
     case 'cost': return bucket.costUsd
     case 'energy': return bucket.energyKwh
     case 'requests': return bucket.requests
+    case 'cache': return bucket.cacheHitRate ?? 0
     case 'speed': return bucket.medianTokensPerSecond ?? 0
     case 'decode': return bucket.medianDecodeTokensPerSecond ?? 0
     default: return bucket.totalTokens
@@ -462,6 +560,7 @@ function formatMetric(value: number, metric: Metric): string {
     case 'cost': return formatUsd(value)
     case 'energy': return formatKwh(value)
     case 'requests': return Math.round(value).toLocaleString('en-US')
+    case 'cache': return formatPercent(value)
     case 'speed':
     case 'decode': return formatTokPerSec(value)
     default: return formatTokens(value)
@@ -781,7 +880,8 @@ function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric:
   const rateSamples = rateMetric ? buckets.map(bucket => rateSample(bucket, metric)) : []
   // Rate bars are scaled to the day's peak so the stack top and y-axis are real tok/s.
   const values = buckets.map((bucket, index) => rateMetric ? (rateSamples[index]!.peak ?? 0) : metricValue(bucket, metric))
-  const max = Math.max(1, ...values)
+  // Cache hit rate is always a 0–100% scale, never rescaled to the best day.
+  const max = metric === 'cache' ? 100 : Math.max(1, ...values)
   const dailyPeak = Math.max(0, ...values)
   const count = buckets.length
   const slot = (PLOT.right - PLOT.left) / Math.max(1, count)
@@ -804,6 +904,7 @@ function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric:
     if (metric === 'tokens') return formatTokens(raw)
     if (metric === 'cost') return formatUsd(raw, { compact: true })
     if (metric === 'energy') return formatKwh(raw, 2).replace(' kWh', '')
+    if (metric === 'cache') return `${Math.round(raw)}%`
     if (rateMetric) return formatTokPerSecNumber(raw)
     return Math.round(raw).toLocaleString('en-US')
   }
@@ -812,6 +913,9 @@ function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric:
       const sample = rateSample(bucket, metric)
       if (sample.peak === null || sample.median === null || sample.low === null) return `${bucket.label}: —`
       return `${bucket.label}: ${t('speedPeak')} ${formatTokPerSec(sample.peak)} · ${t('speedMedian')} ${formatTokPerSec(sample.median)} · ${t('speedLow')} ${formatTokPerSec(sample.low)} · ${bucket.requests} requests`
+    }
+    if (metric === 'cache') {
+      return `${bucket.label}: ${formatPercent(bucket.cacheHitRate)} · ${formatTokens(bucket.cachedTokens)} ${t('columnCached').toLowerCase()} · ${bucket.requests} requests`
     }
     return `${bucket.label}: ${formatMetric(value, metric)} · ${bucket.requests} requests · ${formatUsd(bucket.costUsd)}`
   }
