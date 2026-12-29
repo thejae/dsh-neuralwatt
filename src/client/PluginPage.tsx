@@ -492,8 +492,9 @@ function peakOf(buckets: readonly AnalyticsBucket[], metric: Metric): number {
  * band from median to peak. The top of the bar and the y-axis therefore stay
  * in tok/s, while the three bands mark where the day's statistics fall. When
  * the bars are wide enough (today, 7d and 30d), the three numeric values are
- * printed inside each bar, top-aligned to their bands, lifting the stack
- * above the bar when it is too short; 90d keeps the tooltip.
+ * printed inside each bar, top-aligned to their bands. When a bar is too
+ * short for all three rows, only the overflowing rows move above it and use
+ * the theme foreground ink so they stay readable; 90d keeps the tooltip.
  */
 const PLOT = { left: 52, right: 632, top: 14, bottom: 152 }
 
@@ -523,12 +524,14 @@ function layoutRateLabels(
   let lowY = Math.max(lowTop + pad, medianY + rowStep)
   // Keep each number top-aligned to its band (peak at the bar top), but stack
   // colliding rows (equal values, thin low/median bands) without overlap. A
-  // short 30-day bar cannot hold three rows, so lift the whole stack above it
-  // instead of letting a row straddle the bar edge.
-  if (lowY + rowHeight > barBottom - pad) {
-    lowY = peakTop - pad - rowHeight
-    medianY = lowY - rowStep
-    peakY = medianY - rowStep
+  // short 30-day bar cannot hold three rows, so lift the stack just enough to
+  // keep its bottom inside the bar; any row still above the bar gets the
+  // background-aware ink.
+  const overflow = lowY - (barBottom - pad - rowHeight)
+  if (overflow > 0) {
+    peakY -= overflow
+    medianY -= overflow
+    lowY -= overflow
   }
   const rows: Array<Pick<RateLabel, 'band' | 'text' | 'y'>> = [
     { band: 'peak', text: formatTokPerSecNumber(sample.peak), y: peakY },

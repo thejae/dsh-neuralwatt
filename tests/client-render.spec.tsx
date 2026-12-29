@@ -646,7 +646,7 @@ describe('client components render server-side without crashing', () => {
       inputTokens: 0, outputTokens: 100, cachedTokens: 0, costUsd: 0, energyKwh: 0,
       // One tall day sets the scale; the other 29 bars are too short to hold
       // three rows, but must still print their values.
-      durationMs: day === 0 ? 100 : 10_000,
+      durationMs: day === 0 ? 100 : day === 1 ? 500 : 10_000,
     }))
     const analytics = buildAnalytics(records, { range: '30d', now })
     const state = { ...makeState(), analytics }
@@ -662,9 +662,16 @@ describe('client components render server-side without crashing', () => {
     expect(bands).toHaveLength(90)
     expect(labels).toHaveLength(90)
     expect(labels.every(label => label.y >= 14 && label.y <= 152)).toBe(true)
+    const isOutside = (label: { className: string }): boolean => label.className.includes('nw-chart__rate-label--outside')
     // Short bars lift their label stack onto the chart background; those rows
     // need the foreground ink rather than the dark in-band ink.
-    expect(labels.slice(0, 3).every(label => label.className.includes('nw-chart__rate-label--outside'))).toBe(true)
+    expect(labels.slice(0, 3).every(isOutside)).toBe(true)
+    // A medium bar keeps its median and low rows inside, moving out only the
+    // peak row that no longer fits.
+    expect(labels.slice(-6, -3).map(label => [label.band, isOutside(label)])).toEqual([
+      ['peak', true], ['median', false], ['low', false],
+    ])
+    expect(labels.slice(-6, -3).map(label => `${label.band}:${label.text}`)).toEqual(['peak:200', 'median:200', 'low:200'])
     expect(labels.slice(-3).every(label => label.className === 'nw-chart__rate-label')).toBe(true)
     expect(labels.slice(0, 3).map(label => `${label.band}:${label.text}`)).toEqual(['peak:10', 'median:10', 'low:10'])
     expect(labels.slice(-3).map(label => `${label.band}:${label.text}`)).toEqual(['peak:1.0K', 'median:1.0K', 'low:1.0K'])

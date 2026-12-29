@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.2] - 2026-12-29
+
+### Fixed
+
+- The Usage dashboard's **E2E Tok/s** and **TPS (decode)** bar charts keep
+  peak, median and low labels inside the bar whenever they fit, moving only
+  the rows that still do not fit above the bar; those rows use the theme's
+  foreground ink so they remain readable in dark mode.
+
 ## [0.7.1] - 2026-12-28
 
 ### Fixed
