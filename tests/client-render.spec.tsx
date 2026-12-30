@@ -733,6 +733,54 @@ describe('client components render server-side without crashing', () => {
     expect(heights[1]).toBeCloseTo(0.6 * 138)
   })
 
+  it('shows time to first token with median, peak and low in the overview and daily chart', () => {
+    const state = makeState()
+    const client = fakeClient(state)
+    const page = renderToStaticMarkup(
+      <PluginPage client={client} t={t} initialRange="30d" initialReport={state.analytics} />,
+    )
+    expect(page.indexOf('kpiTtft')).toBeGreaterThan(page.indexOf('kpiTpsDecode'))
+    expect(page).toContain('500 ms')
+    expect(page).toContain('kpiTtftPeakLow')
+    expect(page).toContain('700 ms')
+    expect(page).toContain('300 ms')
+    expect(page).toContain('title="ttftHint"')
+    expect(page).toContain('metricTtft')
+
+    const ttft = renderToStaticMarkup(
+      <PluginPage client={client} t={t} initialRange="30d" initialReport={state.analytics} initialMetric="ttft" />,
+    )
+    expect(ttft).toContain('aria-label="dailyActivity — metricTtft"')
+    expect(ttft).toContain('nw-legend-swatch--peak')
+    const labelAt = ttft.indexOf('aria-label="dailyActivity —')
+    const start = ttft.lastIndexOf('<svg', labelAt)
+    const chart = ttft.slice(start, ttft.indexOf('</svg>', labelAt) + '</svg>'.length)
+    const labels = [...chart.matchAll(/<text class="nw-chart__rate-label[^"]*" data-band="(peak|median|low)" x="[^"]+" y="[^"]+"[^>]*>([^<]+)<\/text>/g)]
+      .map(match => `${match[1]}:${match[2]}`)
+    expect(labels).toEqual([
+      'peak:0.3s', 'median:0.3s', 'low:0.3s', 'peak:0.7s', 'median:0.7s', 'low:0.7s',
+    ])
+    expect(chart).toContain('speedPeak 700 ms · speedMedian 700 ms · speedLow 700 ms')
+    expect(chart).toContain('speedPeak 300 ms · speedMedian 300 ms · speedLow 300 ms')
+  })
+
+  it('explains an empty TTFT view when no first-token times were recorded', () => {
+    const now = Date.now()
+    const records: UsageRecord[] = Array.from({ length: 30 }, (_, day) => ({
+      at: now - day * 86_400_000,
+      accountId: 'acc1', accountName: 'Main Account', model: 'deepseek-v4.1-flash',
+      inputTokens: 10, outputTokens: 10, cachedTokens: 0,
+    }))
+    const analytics = buildAnalytics(records, { range: '30d', now })
+    const state = { ...makeState(), analytics }
+    const page = renderToStaticMarkup(
+      <PluginPage client={fakeClient(state)} t={t} initialRange="30d" initialReport={analytics} initialMetric="ttft" />,
+    )
+    expect(page).toContain('noTtftData')
+    expect(page).toContain('ttftHint')
+    expect(page).not.toContain('aria-label="dailyActivity — metricTtft"')
+  })
+
   it('explains an empty cache hit rate view when no input tokens were recorded', () => {
     const now = Date.now()
     const records: UsageRecord[] = Array.from({ length: 30 }, (_, day) => ({
@@ -747,6 +795,53 @@ describe('client components render server-side without crashing', () => {
     )
     expect(page).toContain('noCacheData')
     expect(page).not.toContain('aria-label="dailyActivity — metricCache"')
+  })
+
+  it('prints the day value above every ordinary daily activity bar when it fits', () => {
+    const state = makeState()
+    const client = fakeClient(state)
+    const chartOf = (markup: string): string => {
+      const labelAt = markup.indexOf('aria-label="dailyActivity —')
+      const start = markup.lastIndexOf('<svg', labelAt)
+      return markup.slice(start, markup.indexOf('</svg>', labelAt) + '</svg>'.length)
+    }
+    const valueLabels = (chart: string): { y: number; text: string }[] => [
+      ...chart.matchAll(/<text class="nw-chart__value-label" x="[^"]+" y="([^"]+)"[^>]*>([^<]+)<\/text>/g),
+    ].map(match => ({ y: Number(match[1]!), text: match[2]! }))
+    const cases: Array<['tokens' | 'cost' | 'energy' | 'requests' | 'cache', string[]]> = [
+      ['tokens', ['15.5K', '102K']],
+      ['cost', ['$0.002', '$0.01']],
+      ['energy', ['0.0001', '0.0005']],
+      ['requests', ['1', '1']],
+      ['cache', ['33%', '60%']],
+    ]
+    for (const [metric, expected] of cases) {
+      const page = renderToStaticMarkup(
+        <PluginPage client={client} t={t} initialRange="30d" initialReport={state.analytics} initialMetric={metric} />,
+      )
+      const chart = chartOf(page)
+      const labels = valueLabels(chart)
+      expect(labels.map(label => label.text)).toEqual(expected)
+      const bars = [...chart.matchAll(/<rect x="[^"]+" y="([^"]+)" width="[^"]+" height="([^"]+)" rx=/g)]
+        .filter(match => Number(match[2]) > 0)
+        .map(match => Number(match[1]))
+      expect(labels).toHaveLength(bars.length)
+      labels.forEach((label, index) => expect(label.y).toBeCloseTo(bars[index]! - 2, 5))
+      // Empty days stay unlabelled; every bar keeps its hover tooltip.
+      expect(chart.match(/<title>/g)?.length).toBe(30)
+    }
+    // Ninety-day bars are too narrow for readable labels; the tooltip covers them.
+    const now = Date.now()
+    const records: UsageRecord[] = [
+      { at: now - 60_000, accountId: 'acc1', accountName: 'Main Account', model: 'deepseek-v4.1-flash', inputTokens: 40_000, outputTokens: 2_000, cachedTokens: 60_000, costUsd: 0.0132, energyKwh: 0.0005 },
+      { at: now - 2 * 86_400_000, accountId: 'acc1', accountName: 'Main Account', model: 'deepseek-v4.1-flash', inputTokens: 10_000, outputTokens: 500, cachedTokens: 5_000, costUsd: 0.002, energyKwh: 0.0001 },
+    ]
+    const narrowAnalytics = buildAnalytics(records, { range: '90d', now })
+    const narrowState = { ...state, analytics: narrowAnalytics }
+    const narrow = renderToStaticMarkup(
+      <PluginPage client={fakeClient(narrowState)} t={t} initialRange="90d" initialReport={narrowAnalytics} initialMetric="tokens" />,
+    )
+    expect(narrow).not.toContain('nw-chart__value-label')
   })
 
   it('sorts recent requests by every column, keeping missing values last', () => {
@@ -790,11 +885,14 @@ describe('client components render server-side without crashing', () => {
     // Labels lifted above a bar sit on the chart background, so they follow
     // the scheme's foreground instead of the fixed dark band ink.
     expect(PLUGIN_CSS).toMatch(/\.nw-chart__rate-label--outside\s*\{\s*fill:\s*var\(--nw-fg\)/)
+    // Ordinary bar value labels also sit on the chart background.
+    expect(PLUGIN_CSS).toMatch(/\.nw-chart__value-label\s*\{\s*fill:\s*var\(--nw-fg\)/)
   })
 
   it('draws throughput values at the same weight as the axis labels', () => {
     expect(PLUGIN_CSS).toMatch(/\.nw-chart text\s*\{[^}]*font-weight:\s*400;/)
     expect(PLUGIN_CSS).not.toMatch(/\.nw-chart__rate-label\s*\{[^}]*font-weight/)
+    expect(PLUGIN_CSS).not.toMatch(/\.nw-chart__value-label\s*\{[^}]*font-weight/)
   })
 
   it('opens the Usage dashboard on the 7-day range by default', () => {

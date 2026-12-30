@@ -60,12 +60,22 @@ export function formatTokPerSec(value: number | null | undefined): string {
   return text === '—' ? text : `${text} tok/s`
 }
 
-export function formatDuration(ms: number): string {
-  if (!Number.isFinite(ms) || ms < 0) return '—'
+export function formatDuration(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) return '—'
   if (ms < 1000) return Math.round(ms) + ' ms'
   if (ms < 60_000) return (ms / 1000).toFixed(ms < 10_000 ? 1 : 0) + ' s'
   if (ms < 3_600_000) return Math.round(ms / 60_000) + ' min'
   return (ms / 3_600_000).toFixed(1) + ' h'
+}
+
+/** Compact latency for chart labels and axes, e.g. "0.7s", "12s", "2m"; null becomes an em dash. */
+export function formatLatencyCompact(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined || !Number.isFinite(ms)) return '—'
+  const value = Math.max(0, ms)
+  if (value >= 3_600_000) return (value / 3_600_000).toFixed(1).replace(/\.0$/, '') + 'h'
+  if (value >= 60_000) return (value / 60_000).toFixed(1).replace(/\.0$/, '') + 'm'
+  if (value >= 10_000) return Math.round(value / 1000) + 's'
+  return (value / 1000).toFixed(1) + 's'
 }
 
 /** Relative time until an ISO reset timestamp, or null when unknown. */

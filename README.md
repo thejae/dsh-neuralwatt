@@ -6,7 +6,7 @@
 
 [![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-%3E%3D0.3.0--rc.1-0f766e?style=flat-square)](https://github.com/deepseek-ai/deepseek-harness)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white)](#requirements)
-[![Version](https://img.shields.io/badge/version-0.8.0-d55934?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.9.0-d55934?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-MIT-444444?style=flat-square)](LICENSE)
 
 
@@ -127,7 +127,7 @@ Choose how much the sidebar card shows in **Settings → Neuralwatt → Appearan
 | --- | --- |
 | **Composer pill** | Level-fill account usage; click for quota bars, reset times, last-updated time and (with 2+ accounts) per-chat account switching; the quota-metrics group opens the dashboard |
 | **Sidebar card** | **Expanded** (Quota / Trend tabs, footer), **Compact** (two quota bars) or **Minimal** (single quota pill); the quota-metrics group opens the dashboard |
-| **Usage dashboard** | Account/range/model filters, KPIs, multi-account quota trajectory and forecast, switchable daily chart (tokens, cost, energy, requests, cache hit rate, E2E and decode TPS), usage by model, live quotas, sortable recent requests with E2E and decode TPS |
+| **Usage dashboard** | Account/range/model filters, KPIs (including TTFT median, peak and low), multi-account quota trajectory and forecast, switchable daily chart (tokens, cost, energy, requests, cache hit rate, E2E and decode TPS, TTFT), usage by model, live quotas, sortable recent requests with E2E and decode TPS |
 | **Settings → Neuralwatt** | **Overview** (provider + account pool), **Models** (auto-enable, refresh, bulk select, details), **Appearance** (theme cards, barber-shop bar style picker, pill visibility, sidebar toggle and sidebar view picker), **Advanced** (gateway, proxy, timeouts, retries) |
 
 ## Contributing

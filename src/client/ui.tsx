@@ -132,13 +132,49 @@ export function TabBar<T extends string>(props: {
   )
 }
 
-/** Body-portaled anchored panel. Positions above the anchor and clamps to the viewport. */
+export interface PopoverPlacement {
+  left: number
+  top?: number
+  bottom?: number
+  maxHeight: number
+}
+
+/**
+ * Fixed-position geometry for an anchored panel. Portaled panels cannot rely on
+ * CSS anchoring, so this clamps the panel inside the viewport. The dashboard
+ * toolbar sits near the top of the page and opens downward; the composer pill
+ * and sidebar card open upward.
+ */
+export function popoverPosition(
+  anchor: { top: number; bottom: number; right: number },
+  viewport: { width: number; height: number },
+  options: { placement?: 'top' | 'bottom'; width?: number } = {},
+): PopoverPlacement {
+  const margin = 8
+  const gap = 8
+  const width = Math.min(options.width ?? 340, viewport.width - margin * 2)
+  const left = Math.max(margin, Math.min(anchor.right - width, viewport.width - width - margin))
+  if (options.placement === 'bottom') {
+    const minHeight = 120
+    const top = Math.max(margin, Math.min(anchor.bottom + gap, viewport.height - margin - minHeight))
+    const maxHeight = Math.max(minHeight, Math.min(640, viewport.height - top - margin))
+    return { left, top, maxHeight }
+  }
+  const minHeight = 220
+  const bottom = Math.max(margin, viewport.height - anchor.top + gap)
+  const maxHeight = Math.max(minHeight, Math.min(640, viewport.height - bottom - margin))
+  return { left, bottom, maxHeight }
+}
+
+/** Body-portaled anchored panel. Opens above the anchor by default and clamps to the viewport. */
 export function Popover(props: {
   anchor: HTMLElement | null
   onClose: () => void
   label: string
   children: ReactNode
   width?: number
+  /** Preferred side of the anchor. Defaults to `top` for the composer pill and sidebar card. */
+  placement?: 'top' | 'bottom'
   /** The portal leaves the page's `.nw-root`, so it carries its own scheme/theme. */
   scheme?: Scheme
   theme?: ThemeMode
@@ -146,24 +182,22 @@ export function Popover(props: {
   barberShopBars?: boolean
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null)
-  const [position, setPosition] = useState<{ left: number; bottom: number; maxHeight: number } | null>(null)
+  const [position, setPosition] = useState<PopoverPlacement | null>(null)
 
   useLayoutEffect(() => {
     const update = () => {
       const anchor = props.anchor
       if (!anchor) return
       const rect = anchor.getBoundingClientRect()
-      const width = Math.min(props.width ?? 340, window.innerWidth - 16)
-      const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))
-      const bottom = Math.max(8, window.innerHeight - rect.top + 8)
-      const maxHeight = Math.max(220, Math.min(640, window.innerHeight - bottom - 8))
-      setPosition({ left, bottom, maxHeight })
+      setPosition(popoverPosition(rect, { width: window.innerWidth, height: window.innerHeight }, {
+        placement: props.placement, width: props.width,
+      }))
     }
     update()
     window.addEventListener('resize', update)
     window.addEventListener('scroll', update, true)
     return () => { window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true) }
-  }, [props.anchor, props.width])
+  }, [props.anchor, props.width, props.placement])
 
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -184,7 +218,12 @@ export function Popover(props: {
     >
       <div
         ref={panelRef} className="nw-pop" role="dialog" aria-modal="false" aria-label={props.label} tabIndex={-1}
-        style={position ? { left: position.left, bottom: position.bottom, maxHeight: position.maxHeight, width: Math.min(props.width ?? 340, window.innerWidth - 16) } : { visibility: 'hidden' }}
+        style={position ? {
+          left: position.left,
+          ...(position.top !== undefined ? { top: position.top } : { bottom: position.bottom }),
+          maxHeight: position.maxHeight,
+          width: Math.min(props.width ?? 340, window.innerWidth - 16),
+        } : { visibility: 'hidden' }}
       >{props.children}</div>
     </div>,
     document.body,

@@ -48,6 +48,7 @@ function emptyBucket(date: string, label: string): AnalyticsBucket {
     date, label, requests: 0, inputTokens: 0, outputTokens: 0, cachedTokens: 0, totalTokens: 0, costUsd: 0, energyKwh: 0,
     medianTokensPerSecond: null, peakTokensPerSecond: null, lowTokensPerSecond: null,
     medianDecodeTokensPerSecond: null, peakDecodeTokensPerSecond: null, lowDecodeTokensPerSecond: null,
+    medianTtftMs: null, peakTtftMs: null, lowTtftMs: null,
     cacheHitRate: null,
   }
 }
@@ -142,8 +143,10 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
   const dailyAccountMap = new Map<string, AccountDailyUsage>()
   const speedByDay = new Map<string, number[]>()
   const decodeByDay = new Map<string, number[]>()
+  const ttftByDay = new Map<string, number[]>()
   const allSpeeds: number[] = []
   const decodeSpeeds: number[] = []
+  const allTtfts: number[] = []
   const recent: UsageRecord[] = []
   const selectedModels = options.models && options.models.length > 0 ? new Set(options.models) : null
   const modelOptionMap = new Map<string, string>()
@@ -210,6 +213,18 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
       }
       rates.push(decodeSpeed)
     }
+    // Time to first token is recorded in milliseconds by the adapter; zero
+    // values do not represent an observable wait and are left out.
+    const ttft = typeof r.ttftMs === 'number' && Number.isFinite(r.ttftMs) && r.ttftMs > 0 ? r.ttftMs : null
+    if (ttft !== null) {
+      allTtfts.push(ttft)
+      let waits = ttftByDay.get(dayKey)
+      if (!waits) {
+        waits = []
+        ttftByDay.set(dayKey, waits)
+      }
+      waits.push(ttft)
+    }
 
     const bucket = index.get(dayKey)
     if (bucket) {
@@ -275,6 +290,12 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
       bucket.peakDecodeTokensPerSecond = Math.max(...decodeRates)
       bucket.lowDecodeTokensPerSecond = Math.min(...decodeRates)
     }
+    const waits = ttftByDay.get(bucket.date)
+    if (waits && waits.length > 0) {
+      bucket.medianTtftMs = median(waits)
+      bucket.peakTtftMs = Math.max(...waits)
+      bucket.lowTtftMs = Math.min(...waits)
+    }
   }
 
   const totalTokens = inputTokens + outputTokens + cachedTokens
@@ -289,6 +310,9 @@ export function buildAnalytics(records: readonly UsageRecord[], options: BuildAn
     medianDecodeTokensPerSecond: median(decodeSpeeds),
     peakDecodeTokensPerSecond: decodeSpeeds.length > 0 ? Math.max(...decodeSpeeds) : null,
     lowDecodeTokensPerSecond: decodeSpeeds.length > 0 ? Math.min(...decodeSpeeds) : null,
+    medianTtftMs: median(allTtfts),
+    peakTtftMs: allTtfts.length > 0 ? Math.max(...allTtfts) : null,
+    lowTtftMs: allTtfts.length > 0 ? Math.min(...allTtfts) : null,
   }
   const byModel = [...modelMap.values()]
     .map(row => ({

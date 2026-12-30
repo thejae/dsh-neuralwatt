@@ -53,7 +53,8 @@ while you chat.
    preview thumbnail of the palette; the choice applies immediately to the pill,
    popover, sidebar card, settings page and usage dashboard.
 
-Throughput is reported two ways, both aggregated as the median across requests:
+Throughput and latency are reported three ways, each aggregated as the median
+across requests (with the day's peak and low alongside it):
 
 - **End-to-end tok/s** (usage dashboard) is output tokens divided by the whole
   request duration, from sending the request to the last generated token. Time
@@ -66,19 +67,26 @@ Throughput is reported two ways, both aggregated as the median across requests:
   after the last token, so it reflects generation speed alone. Reasoning tokens
   and streamed tool-call arguments count as output because they come from the
   provider's stream.
+- **TTFT** (dashboard overview card and daily-activity view) is the time from
+  sending the request to the first generated token, measured per request and
+  shown as a median with peak and low; lower is better.
 
 Tokens, cost, energy, requests and cache hit rate use the plain daily-activity
 bar chart; cache hit rate is the day's cached tokens as a share of cached plus
 uncached input tokens and always plots against a fixed 0–100% axis, with days
-that recorded no input tokens left without a bar. The
-throughput views (end-to-end tok/s and decode TPS) instead stack each day's low,
-median and peak request rates into one range bar — peak at the top, median in
-the middle, low at the base — scaled so the top of the bar is that day's peak
-in tok/s. When the bars are wide enough (7- and 30-day views), the three values
-are printed inside each bar, top-aligned to their bands; narrower views such as
-90 days rely on the hover tooltip, which always shows that day's peak, median
-and low. Decode samples and end-to-end samples are bucketed independently, so a
-day without streamed requests shows no decode bar.
+that recorded no input tokens left without a bar. When the bars are wide enough
+(7- and 30-day views), each plain bar prints its day's value just above the
+bar; narrower views such as 90 days rely on the hover tooltip. The
+throughput views (end-to-end tok/s and decode TPS) and TTFT instead stack each
+day's low, median and peak request values into one range bar — peak at the top,
+median in the middle, low at the base — scaled so the top of the bar is that
+day's peak in tok/s or seconds. When the bars are wide enough (7- and 30-day
+views), the three values are printed inside each bar, top-aligned to their
+bands; narrower views such as 90 days rely on the hover tooltip, which always
+shows that day's peak, median and low. Decode samples and end-to-end samples
+are bucketed independently, so a
+day without streamed requests shows no decode bar; likewise a day without a
+measured first-token time shows no TTFT bar.
 
 Requests recorded without a positive end-to-end duration or with no output
 tokens are left out of the end-to-end medians, peaks and lows. Decode TPS also
@@ -86,7 +94,10 @@ leaves out requests without a usable streaming window: non-streamed,
 single-chunk and burst-delivered responses whose first-to-last-chunk window is
 shorter than 250 ms (too short to measure generation speed reliably, and the
 source of implausibly high peaks). A non-streaming setup shows `—` for TPS
-(decode) and its dashboard metrics while end-to-end tok/s still works.
+(decode) and its dashboard metrics while end-to-end tok/s still works. TTFT
+leaves out requests without a measured first token (non-streamed responses and
+zero values); when a range has no TTFT samples the view explains that instead
+of plotting empty bars.
 
 ## Getting started
 

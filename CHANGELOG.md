@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.9.0] - 2026-12-30
+
+### Added
+
+- The Usage dashboard's **Daily activity** charts for tokens, cost, energy,
+  requests and cache hit rate now print each day's value above its bar when
+  the bars are wide enough, matching the throughput views.
+- The Usage dashboard now reports **time to first token (TTFT)** from the
+  already-recorded per-request timing: an overview card with the range's
+  median, peak and low, and a **TTFT** daily-activity view that stacks each
+  day's low, median and peak wait into a range bar.
+
+### Fixed
+
+- The Usage dashboard's **Model** filter popover now opens below its toolbar
+  button instead of above the page, keeping the model options reachable.
+
 ## [0.8.0] - 2026-12-29
 
 ### Added

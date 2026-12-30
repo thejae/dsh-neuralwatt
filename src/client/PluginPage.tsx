@@ -5,7 +5,7 @@ import {
 } from '../shared/types.ts'
 import { decodeTokensPerSecond, defaultDashboardRange, recordModelKey, recordTotalTokens, tokensPerSecond } from '../shared/analytics.ts'
 import {
-  clampPercent, cx, formatClock, formatDuration, formatKwh, formatPercent, formatTokPerSec, formatTokPerSecNumber, formatTokens, formatUsd, shortDayLabel,
+  clampPercent, cx, formatClock, formatDuration, formatKwh, formatLatencyCompact, formatPercent, formatTokPerSec, formatTokPerSecNumber, formatTokens, formatUsd, shortDayLabel,
 } from '../shared/format.ts'
 import {
   buildQuotaTrajectories, trajectoryPercentAt, type QuotaTrajectoryChart, type QuotaTrajectoryResource,
@@ -25,7 +25,7 @@ export interface PluginPageInjected {
   initialModels?: string[]
 }
 
-type Metric = 'tokens' | 'cost' | 'energy' | 'requests' | 'cache' | 'speed' | 'decode'
+type Metric = 'tokens' | 'cost' | 'energy' | 'requests' | 'cache' | 'speed' | 'decode' | 'ttft'
 
 type RecentSortKey = 'time' | 'model' | 'account' | 'tokens' | 'energy' | 'cost' | 'latency' | 'e2e' | 'decode'
 type SortDir = 'asc' | 'desc'
@@ -85,6 +85,7 @@ const RANGE_LABEL: Record<AnalyticsRange, string> = {
 const METRIC_LABEL: Record<Metric, string> = {
   tokens: 'metricTokens', cost: 'metricCost', energy: 'metricEnergy',
   requests: 'metricRequests', cache: 'metricCache', speed: 'metricTokPerSec', decode: 'metricTpsDecode',
+  ttft: 'metricTtft',
 }
 
 function modelFilterLabel(selected: readonly string[], options: readonly ModelFilterOption[], t: TranslateFn): string {
@@ -127,7 +128,8 @@ function ModelFilter(props: {
       {open && anchorRef.current ? (
         <Popover
           anchor={anchorRef.current} onClose={close} label={t('modelFilter')}
-          scheme={props.scheme} theme={props.theme} barberShopBars={props.barberShopBars} width={300}
+          placement="bottom" scheme={props.scheme} theme={props.theme}
+          barberShopBars={props.barberShopBars} width={300}
         >
           <div className="nw-pop__head">
             <span className="nw-pop__title">{t('modelFilter')}</span>
@@ -231,6 +233,7 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
   const hasCacheData = current !== null && current.buckets.some(bucket => typeof bucket.cacheHitRate === 'number')
   const hasSpeedData = current !== null && current.totals.medianTokensPerSecond !== null
   const hasDecodeData = current !== null && current.totals.medianDecodeTokensPerSecond !== null
+  const hasTtftData = current !== null && current.totals.medianTtftMs !== null
   const sortedRecent = useMemo(
     () => current ? sortRecentRequests(current.recent, recentSort) : [],
     [current, recentSort],
@@ -246,9 +249,14 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
   const speedUnavailable = metric === 'speed' && hasRequests && !hasSpeedData
   const decodeUnavailable = metric === 'decode' && hasRequests && !hasDecodeData
   const cacheUnavailable = metric === 'cache' && hasRequests && !hasCacheData
-  const metricUnavailable = speedUnavailable || decodeUnavailable || cacheUnavailable
-  const unavailableLabel = speedUnavailable ? t('noSpeedData') : decodeUnavailable ? t('noDecodeData') : t('noCacheData')
-  const unavailableHint = decodeUnavailable ? t('decodeTokPerSecHint') : speedUnavailable ? t('tokPerSecHint') : ''
+  const ttftUnavailable = metric === 'ttft' && hasRequests && !hasTtftData
+  const metricUnavailable = speedUnavailable || decodeUnavailable || cacheUnavailable || ttftUnavailable
+  const unavailableLabel = speedUnavailable ? t('noSpeedData')
+    : decodeUnavailable ? t('noDecodeData')
+      : cacheUnavailable ? t('noCacheData') : t('noTtftData')
+  const unavailableHint = decodeUnavailable ? t('decodeTokPerSecHint')
+    : speedUnavailable ? t('tokPerSecHint')
+      : ttftUnavailable ? t('ttftHint') : ''
 
   return (
     <div className="nw-root nw-page" data-nw-scheme={scheme} data-nw-theme={state?.config.theme ?? 'neuralwatt'}
@@ -307,6 +315,13 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
                 : ''}
               title={t('decodeTokPerSecHint')}
             />
+            <Kpi
+              label={t('kpiTtft')} value={formatDuration(totals?.medianTtftMs)}
+              meta={totals && totals.medianTtftMs !== null
+                ? t('kpiTtftPeakLow', { peak: formatDuration(totals.peakTtftMs), low: formatDuration(totals.lowTtftMs) })
+                : ''}
+              title={t('ttftHint')}
+            />
           </div>
 
           <section className="nw-card nw-panel" aria-label={t('quotaTrajectory')}>
@@ -349,6 +364,7 @@ export function PluginPage({ client, t, initialRange, initialMetric, initialRepo
                   { value: 'cache', label: t('metricCache') },
                   { value: 'speed', label: t('metricTokPerSec') },
                   { value: 'decode', label: t('metricTpsDecode') },
+                  { value: 'ttft', label: t('metricTtft') },
                 ]}
               />
             </div>
@@ -563,18 +579,33 @@ function formatMetric(value: number, metric: Metric): string {
     case 'cache': return formatPercent(value)
     case 'speed':
     case 'decode': return formatTokPerSec(value)
+    case 'ttft': return formatDuration(value)
     default: return formatTokens(value)
   }
 }
 
-function isRateMetric(metric: Metric): metric is 'speed' | 'decode' {
-  return metric === 'speed' || metric === 'decode'
+function isRateMetric(metric: Metric): metric is 'speed' | 'decode' | 'ttft' {
+  return metric === 'speed' || metric === 'decode' || metric === 'ttft'
 }
 
-function rateSample(bucket: AnalyticsBucket, metric: 'speed' | 'decode'): { median: number | null; peak: number | null; low: number | null } {
-  return metric === 'speed'
-    ? { median: bucket.medianTokensPerSecond, peak: bucket.peakTokensPerSecond, low: bucket.lowTokensPerSecond }
-    : { median: bucket.medianDecodeTokensPerSecond, peak: bucket.peakDecodeTokensPerSecond, low: bucket.lowDecodeTokensPerSecond }
+/** Chart label for a range-bar value: compact tok/s, or seconds for TTFT. */
+function formatRateNumber(value: number, metric: 'speed' | 'decode' | 'ttft'): string {
+  return metric === 'ttft' ? formatLatencyCompact(value) : formatTokPerSecNumber(value)
+}
+
+/** Tooltip label for a range-bar value: tok/s with unit, or exact duration. */
+function formatRateValue(value: number, metric: 'speed' | 'decode' | 'ttft'): string {
+  return metric === 'ttft' ? formatDuration(value) : formatTokPerSec(value)
+}
+
+function rateSample(bucket: AnalyticsBucket, metric: 'speed' | 'decode' | 'ttft'): { median: number | null; peak: number | null; low: number | null } {
+  if (metric === 'speed') {
+    return { median: bucket.medianTokensPerSecond, peak: bucket.peakTokensPerSecond, low: bucket.lowTokensPerSecond }
+  }
+  if (metric === 'decode') {
+    return { median: bucket.medianDecodeTokensPerSecond, peak: bucket.peakDecodeTokensPerSecond, low: bucket.lowDecodeTokensPerSecond }
+  }
+  return { median: bucket.medianTtftMs, peak: bucket.peakTtftMs, low: bucket.lowTtftMs }
 }
 
 function peakOf(buckets: readonly AnalyticsBucket[], metric: Metric): number {
@@ -585,11 +616,12 @@ function peakOf(buckets: readonly AnalyticsBucket[], metric: Metric): number {
 }
 
 /**
- * Daily activity bars. Ordinary metrics use one bar per day. The two
- * throughput views use a stacked range bar per day: the low band runs from
- * zero to the day's low, the median band from low to median, and the peak
- * band from median to peak. The top of the bar and the y-axis therefore stay
- * in tok/s, while the three bands mark where the day's statistics fall. When
+ * Daily activity bars. Ordinary metrics use one bar per day. The throughput
+ * views and time to first token use a stacked range bar per day: the low band
+ * runs from zero to the day's low, the median band from low to median, and
+ * the peak band from median to peak. The top of the bar and the y-axis
+ * therefore stay in the metric's unit (tok/s or seconds), while the three
+ * bands mark where the day's statistics fall. When
  * the bars are wide enough (today, 7d and 30d), the three numeric values are
  * printed inside each bar, top-aligned to their bands. When a bar is too
  * short for all three rows, only the overflowing rows move above it and use
@@ -613,6 +645,7 @@ function layoutRateLabels(
   lowTop: number,
   barBottom: number,
   fontSize: number,
+  formatValue: (value: number) => string,
 ): RateLabel[] {
   // SVG glyph boxes are ~1.4em tall; use that for collision and clamping.
   const rowHeight = fontSize * 1.45
@@ -633,9 +666,9 @@ function layoutRateLabels(
     lowY -= overflow
   }
   const rows: Array<Pick<RateLabel, 'band' | 'text' | 'y'>> = [
-    { band: 'peak', text: formatTokPerSecNumber(sample.peak), y: peakY },
-    { band: 'median', text: formatTokPerSecNumber(sample.median), y: medianY },
-    { band: 'low', text: formatTokPerSecNumber(sample.low), y: lowY },
+    { band: 'peak', text: formatValue(sample.peak), y: peakY },
+    { band: 'median', text: formatValue(sample.median), y: medianY },
+    { band: 'low', text: formatValue(sample.low), y: lowY },
   ]
   return rows.map(row => ({
     ...row,
@@ -877,8 +910,9 @@ function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric:
   const clipPrefix = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const buckets = useMemo(() => report.buckets, [report])
   const rateMetric = isRateMetric(metric)
+  const rateKind: 'speed' | 'decode' | 'ttft' = rateMetric ? metric : 'speed'
   const rateSamples = rateMetric ? buckets.map(bucket => rateSample(bucket, metric)) : []
-  // Rate bars are scaled to the day's peak so the stack top and y-axis are real tok/s.
+  // Rate bars are scaled to the day's peak so the stack top and y-axis are real values.
   const values = buckets.map((bucket, index) => rateMetric ? (rateSamples[index]!.peak ?? 0) : metricValue(bucket, metric))
   // Cache hit rate is always a 0–100% scale, never rescaled to the best day.
   const max = metric === 'cache' ? 100 : Math.max(1, ...values)
@@ -891,13 +925,36 @@ function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric:
   for (const sample of rateSamples) {
     if (sample.peak === null || sample.median === null || sample.low === null) continue
     for (const value of [sample.peak, sample.median, sample.low]) {
-      rateLabelChars = Math.max(rateLabelChars, formatTokPerSecNumber(value).length)
+      rateLabelChars = Math.max(rateLabelChars, formatRateNumber(value, rateKind).length)
     }
   }
   // Keep four-character values inside a 30-day bar; 90-day bars are too
   // narrow for three legible rows, so they rely on the tooltip.
   const rateFontSize = Math.min(10, (barWidth - 2.2) / (rateLabelChars * 0.62))
   const showRateLabels = rateMetric && barWidth >= 17 && rateFontSize >= 6
+  // Ordinary bars are narrower than the throughput range bars, so their day
+  // value floats just above the bar in the theme foreground ink. The label
+  // shrinks to fit the spacing between bars and is dropped when it would be
+  // too small to read (90-day view), where the hover tooltip takes over.
+  const compactCount = (value: number): string => formatTokens(value).replace(/\.0(?=[KMBT]$)/, '')
+  const valueLabel = (value: number): string => {
+    if (metric === 'tokens' || metric === 'requests') return compactCount(value)
+    if (metric === 'cost') return formatUsd(value, { compact: true }).replace(/(\.\d*?)0+$/, '$1')
+    if (metric === 'energy') return formatKwh(value, value >= 0.01 ? 2 : 4).replace(' kWh', '')
+    if (metric === 'cache') return formatPercent(value)
+    return formatTokPerSecNumber(value)
+  }
+  const hasValueLabel = (bucket: AnalyticsBucket, value: number): boolean =>
+    metric === 'cache' ? bucket.cacheHitRate !== null : value > 0
+  let valueLabelChars = 1
+  if (!rateMetric) {
+    for (let index = 0; index < count; index++) {
+      const value = values[index]!
+      if (hasValueLabel(buckets[index]!, value)) valueLabelChars = Math.max(valueLabelChars, valueLabel(value).length)
+    }
+  }
+  const valueFontSize = Math.min(10, (slot - 1.2) / (valueLabelChars * 0.62))
+  const showValueLabels = !rateMetric && valueFontSize >= 4.5
   const plotHeight = PLOT.bottom - PLOT.top
   const axisValue = (fraction: number): string => {
     const raw = max * fraction
@@ -905,14 +962,14 @@ function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric:
     if (metric === 'cost') return formatUsd(raw, { compact: true })
     if (metric === 'energy') return formatKwh(raw, 2).replace(' kWh', '')
     if (metric === 'cache') return `${Math.round(raw)}%`
-    if (rateMetric) return formatTokPerSecNumber(raw)
+    if (rateMetric) return formatRateNumber(raw, rateKind)
     return Math.round(raw).toLocaleString('en-US')
   }
   const barTitle = (bucket: AnalyticsBucket, value: number): string => {
     if (isRateMetric(metric)) {
       const sample = rateSample(bucket, metric)
       if (sample.peak === null || sample.median === null || sample.low === null) return `${bucket.label}: —`
-      return `${bucket.label}: ${t('speedPeak')} ${formatTokPerSec(sample.peak)} · ${t('speedMedian')} ${formatTokPerSec(sample.median)} · ${t('speedLow')} ${formatTokPerSec(sample.low)} · ${bucket.requests} requests`
+      return `${bucket.label}: ${t('speedPeak')} ${formatRateValue(sample.peak, metric)} · ${t('speedMedian')} ${formatRateValue(sample.median, metric)} · ${t('speedLow')} ${formatRateValue(sample.low, metric)} · ${bucket.requests} requests`
     }
     if (metric === 'cache') {
       return `${bucket.label}: ${formatPercent(bucket.cacheHitRate)} · ${formatTokens(bucket.cachedTokens)} ${t('columnCached').toLowerCase()} · ${bucket.requests} requests`
@@ -971,7 +1028,7 @@ function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric:
                             <rect className="nw-chart__rate-band" data-band="peak" x={x} y={peakTop} width={barWidth} height={Math.max(0, medianTop - peakTop + 0.2)} fill="var(--nw-rate-peak)" />
                           </g>
                           {showRateLabels
-                            ? layoutRateLabels({ peak, median, low }, peakTop, medianTop, lowTop, PLOT.bottom, rateFontSize).map(row => (
+                            ? layoutRateLabels({ peak, median, low }, peakTop, medianTop, lowTop, PLOT.bottom, rateFontSize, value => formatRateNumber(value, rateKind)).map(row => (
                                 <text
                                   key={row.band}
                                   className={`nw-chart__rate-label${row.outside ? ' nw-chart__rate-label--outside' : ''}`}
@@ -992,9 +1049,22 @@ function ActivityChart({ report, metric, t }: { report: AnalyticsReport; metric:
                   </>
                 ) : null
               ) : (
-                <rect x={x} y={y} width={barWidth} height={height} rx={Math.min(3, barWidth / 2)} fill={isLast || (value > 0 && value === dailyPeak) ? 'var(--nw-accent)' : 'color-mix(in srgb, var(--nw-accent) 42%, transparent)'}>
-                  <title>{barTitle(bucket, value)}</title>
-                </rect>
+                <>
+                  <rect x={x} y={y} width={barWidth} height={height} rx={Math.min(3, barWidth / 2)} fill={isLast || (value > 0 && value === dailyPeak) ? 'var(--nw-accent)' : 'color-mix(in srgb, var(--nw-accent) 42%, transparent)'}>
+                    <title>{barTitle(bucket, value)}</title>
+                  </rect>
+                  {showValueLabels && hasValueLabel(bucket, value) ? (
+                    <text
+                      className="nw-chart__value-label"
+                      x={x + barWidth / 2}
+                      y={y - 2}
+                      textAnchor="middle"
+                      fontSize={valueFontSize}
+                    >
+                      {valueLabel(value)}
+                    </text>
+                  ) : null}
+                </>
               )}
               {index % labelEvery === 0 || isLast ? label : null}
             </g>

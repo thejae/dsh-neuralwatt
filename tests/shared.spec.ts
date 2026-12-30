@@ -4,7 +4,7 @@ import {
 } from '../src/shared/quota.ts'
 import { buildAnalytics, decodeTokensPerSecond, defaultDashboardRange, median, rangeStart, tokensPerSecond } from '../src/shared/analytics.ts'
 import { validateSettingsPatch, resolveConfig, assertBaseURL, assertProxyURL, applyModelVisibility, SettingsError } from '../src/shared/settings.ts'
-import { formatKwh, formatPercent, formatReset, formatTokPerSec, formatTokPerSecNumber, formatTokens, formatUsd } from '../src/shared/format.ts'
+import { formatDuration, formatKwh, formatLatencyCompact, formatPercent, formatReset, formatTokPerSec, formatTokPerSecNumber, formatTokens, formatUsd } from '../src/shared/format.ts'
 import { makeConfig, sampleModel, sampleQuota } from './support/fixtures.ts'
 import type { UsageRecord } from '../src/shared/types.ts'
 
@@ -388,6 +388,24 @@ describe('analytics', () => {
     expect(noE2e.totals.lowDecodeTokensPerSecond).toBe(100)
     expect(noE2e.buckets.at(-1)!.medianTokensPerSecond).toBeNull()
     expect(noE2e.buckets.at(-1)!.medianDecodeTokensPerSecond).toBe(100)
+
+    // TTFT: median of the three measured waits (1000, 1000, 790), peak 1000, low 790.
+    expect(report.totals.medianTtftMs).toBe(1000)
+    expect(report.totals.peakTtftMs).toBe(1000)
+    expect(report.totals.lowTtftMs).toBe(790)
+    expect(today.medianTtftMs).toBe(1000)
+    expect(today.peakTtftMs).toBe(1000)
+    expect(today.lowTtftMs).toBe(790)
+    // Days without TTFT samples stay null, independent of throughput data.
+    expect(twoDaysAgo.medianTtftMs).toBeNull()
+    expect(twoDaysAgo.peakTtftMs).toBeNull()
+    expect(twoDaysAgo.lowTtftMs).toBeNull()
+    const noTtft = buildAnalytics([records[2]!, records[3]!], { range: 'today', now })
+    expect(noTtft.totals.medianTtftMs).toBeNull()
+    expect(noTtft.totals.peakTtftMs).toBeNull()
+    expect(noTtft.totals.lowTtftMs).toBeNull()
+    // A zero wait is not an observable first-token measurement.
+    expect(buildAnalytics([{ ...records[0]!, ttftMs: 0 }], { range: 'today', now }).totals.medianTtftMs).toBeNull()
   })
 })
 
@@ -483,6 +501,13 @@ describe('formatters', () => {
     expect(formatTokPerSecNumber(null)).toBe('—')
     expect(formatTokPerSec(12.34)).toBe('12.3 tok/s')
     expect(formatTokPerSec(null)).toBe('—')
+    expect(formatDuration(700)).toBe('700 ms')
+    expect(formatDuration(null)).toBe('—')
+    expect(formatLatencyCompact(700)).toBe('0.7s')
+    expect(formatLatencyCompact(12_000)).toBe('12s')
+    expect(formatLatencyCompact(120_000)).toBe('2m')
+    expect(formatLatencyCompact(3_600_000)).toBe('1h')
+    expect(formatLatencyCompact(null)).toBe('—')
     expect(formatReset(new Date(Date.now() + 2 * 86_400_000 + 3 * 3_600_000 + 5 * 60_000).toISOString())).toBe('resets in 2d 3h')
   })
 

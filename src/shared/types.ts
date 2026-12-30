@@ -334,6 +334,12 @@ export interface AnalyticsBucket {
   peakDecodeTokensPerSecond: number | null
   /** Lowest single-request decode output-token rate in this day, or null. */
   lowDecodeTokensPerSecond: number | null
+  /** Median time to first token in milliseconds across measured requests, or null. */
+  medianTtftMs: number | null
+  /** Highest single-request time to first token in milliseconds in this day, or null. */
+  peakTtftMs: number | null
+  /** Lowest single-request time to first token in milliseconds in this day, or null. */
+  lowTtftMs: number | null
   /**
    * Cached tokens as a percentage of cached plus uncached input tokens for
    * this day (0–100), or null on days with no recorded input tokens.
@@ -368,6 +374,12 @@ export interface AnalyticsTotals {
   peakDecodeTokensPerSecond: number | null
   /** Lowest single-request decode TPS, or null when none had a streaming window. */
   lowDecodeTokensPerSecond: number | null
+  /** Median time to first token in milliseconds across measured requests, or null. */
+  medianTtftMs: number | null
+  /** Highest single-request time to first token in milliseconds, or null. */
+  peakTtftMs: number | null
+  /** Lowest single-request time to first token in milliseconds, or null. */
+  lowTtftMs: number | null
 }
 
 export interface ModelBreakdownRow {
